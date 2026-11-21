@@ -22,6 +22,8 @@ class RepositoryTests(unittest.TestCase):
             "最多 4 篇",
             "最多 8 条",
             "`after 2024` 从 2024-01-01 起，包含当天",
+            "`before 2024` 到 2024-12-31 截止，包含当天",
+            "改动编写后用户认为有效可行时更新 PDF",
         ):
             with self.subTest(decision=decision):
                 self.assertIn(decision, plan)
