@@ -28,6 +28,24 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(decision=decision):
                 self.assertIn(decision, plan)
 
+    def test_second_version_plan_records_result_rules_and_experiment_options(self):
+        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        _, heading, second_version = plan.partition("## 第二版计划\n")
+        self.assertTrue(heading)
+        for decision in (
+            "| 日期区间 | 执行 | 执行 |",
+            "| 包含指定作者 | 只保留该作者署名的论文 | 不应用作者包含条件 |",
+            "| 排除指定作者 | 排除该作者署名的论文 | 不应用作者排除条件 |",
+            "| `latest` | 按发表日期降序 | 按发表日期降序 |",
+            "姓名和一篇关联作品",
+            "槽位抽取和意图分类可以独立切换",
+            "规则＋规则",
+            "解析耗时",
+            "时序建模和另一个经核实有图谱路径的深度学习任务",
+        ):
+            with self.subTest(decision=decision):
+                self.assertIn(decision, second_version)
+
     def test_conceptnet_archive_contains_assertions_and_passes_integrity_check(self):
         archive_path = REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz"
         with gzip.open(archive_path, "rb") as archive:
