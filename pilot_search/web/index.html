@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深度学习论文搜索 · Pilot 3</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <span class="site-name">Pilot 3</span>
+    <span class="site-section">学术检索演示</span>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">深度学习论文搜索</h1>
+      <p>使用 Acemap 检索论文，沿作者关系发现同主题的工作。</p>
+      <form id="search-form" role="search">
+        <label class="visually-hidden" for="query">搜索论文</label>
+        <input id="query" name="query" type="search" placeholder="输入研究方向、模型或关键词"
+               required autocomplete="off" maxlength="1000">
+        <button id="submit-button" type="submit">搜索</button>
+      </form>
+      <div class="examples" aria-label="示例查询">
+        <button type="button" data-query="transformer for time series prediction">Transformer 时序预测</button>
+        <button type="button" data-query="vision-language-action models">VLA 模型</button>
+        <button type="button" data-query="world model">世界模型</button>
+      </div>
+      <p id="search-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="results" class="results" hidden>
+      <section class="result-section" aria-labelledby="baseline-title">
+        <div class="result-header">
+          <h2 id="baseline-title">Acemap 搜索结果</h2>
+          <span id="baseline-count"></span>
+        </div>
+        <p id="baseline-message" class="result-message" hidden></p>
+        <ol id="baseline-list" class="paper-list"></ol>
+      </section>
+      <section class="result-section graph-section" aria-labelledby="graph-title">
+        <div class="result-header">
+          <h2 id="graph-title">多跳搜索结果</h2>
+          <span id="graph-count"></span>
+        </div>
+        <p id="graph-message" class="result-message" hidden></p>
+        <ol id="graph-list" class="paper-list"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

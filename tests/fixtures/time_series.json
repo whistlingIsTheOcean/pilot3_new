@@ -1,0 +1,1715 @@
+{
+  "query": "transformer for time series prediction",
+  "acemap_endpoint": "https://acemap.info/api/v1/work/search",
+  "graph_endpoint": "https://semopenalex.org/sparql",
+  "neighbors": {
+    "https://semopenalex.org/work/W3177318507": {
+      "results": {
+        "bindings": [
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5051856627"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Jieqi Peng"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5051856627"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Jieqi Peng"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5083360053"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Wancai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5083360053"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Wancai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5101862104"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Hui Xiong"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W3111507638"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.48550/arxiv.2012.07436"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2020-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5101862104"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Hui Xiong"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4206985727"
+            },
+            "title": {
+              "type": "literal",
+              "value": "MERITS: Medication Recommendation for Chronic Disease with Irregular Time-Series"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1109/icdm51629.2021.00192"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2021-12-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4206985727"
+            },
+            "title": {
+              "type": "literal",
+              "value": "MERITS: Medication Recommendation for Chronic Disease with Irregular Time-Series"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1109/icdm51629.2021.00192"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2021-12-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4206985727"
+            },
+            "title": {
+              "type": "literal",
+              "value": "MERITS: Medication Recommendation for Chronic Disease with Irregular Time-Series"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1109/icdm51629.2021.00192"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2021-12-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100380469"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Jianxin Li"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100380469"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Jianxin Li"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100380469"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Jianxin Li"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5101862104"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Hui Xiong"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5101862104"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Hui Xiong"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4322588511"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Expanding the prediction capacity in long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.artint.2023.103886"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-02-28"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5101862104"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Hui Xiong"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4390036699"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A Lightweight Multi-Layer Perceptron for Efficient Multivariate Time Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.2139/ssrn.4671158"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4390036699"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A Lightweight Multi-Layer Perceptron for Efficient Multivariate Time Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.2139/ssrn.4671158"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4390036699"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A Lightweight Multi-Layer Perceptron for Efficient Multivariate Time Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.2139/ssrn.4671158"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4390036699"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A Lightweight Multi-Layer Perceptron for Efficient Multivariate Time Series Forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.2139/ssrn.4671158"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2023-01-01"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4391344861"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A lightweight multi-layer perceptron for efficient multivariate time series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.knosys.2024.111463"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-01-30"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4391344861"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A lightweight multi-layer perceptron for efficient multivariate time series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.knosys.2024.111463"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-01-30"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5013030532"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shanghang Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4391344861"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A lightweight multi-layer perceptron for efficient multivariate time series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.knosys.2024.111463"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-01-30"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11326"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4391344861"
+            },
+            "title": {
+              "type": "literal",
+              "value": "A lightweight multi-layer perceptron for efficient multivariate time series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1016/j.knosys.2024.111463"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-01-30"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5086419494"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Haoyi Zhou"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4399388254"
+            },
+            "title": {
+              "type": "literal",
+              "value": "AD-autoformer: decomposition transformers with attention distilling for long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1007/s11227-024-06266-8"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-06-06"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T11052"
+            }
+          },
+          {
+            "work": {
+              "type": "uri",
+              "value": "https://semopenalex.org/work/W4399388254"
+            },
+            "title": {
+              "type": "literal",
+              "value": "AD-autoformer: decomposition transformers with attention distilling for long sequence time-series forecasting"
+            },
+            "doi": {
+              "type": "literal",
+              "value": "https://doi.org/10.1007/s11227-024-06266-8"
+            },
+            "date": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#date",
+              "type": "literal",
+              "value": "2024-06-06"
+            },
+            "author": {
+              "type": "uri",
+              "value": "https://semopenalex.org/author/A5100328838"
+            },
+            "authorName": {
+              "type": "literal",
+              "value": "Shuai Zhang"
+            },
+            "topic": {
+              "type": "uri",
+              "value": "https://semopenalex.org/topic/T12205"
+            }
+          }
+        ]
+      }
+    },
+    "https://semopenalex.org/work/W3188872815": {
+      "results": {
+        "bindings": []
+      }
+    },
+    "https://semopenalex.org/work/W4387848755": {
+      "results": {
+        "bindings": []
+      }
+    },
+    "https://semopenalex.org/work/W4388430464": {
+      "results": {
+        "bindings": []
+      }
+    }
+  },
+  "acemap": {
+    "results": [
+      {
+        "id": "ZEE4RUVBOEZDN0U",
+        "title": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
+        "doi": "10.1609/aaai.v35i12.17325",
+        "publication_date": "2021-05-18",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Haoyi Zhou"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Shanghang Zhang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Jieqi Peng"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Shuai Zhang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Jianxin Li"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Hui Xiong"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Wancai Zhang"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEJBRkZCQTdCREI",
+        "title": "MR-Transformer: Multiresolution Transformer for Multivariate Time Series Prediction",
+        "doi": "10.1109/tnnls.2023.3327416",
+        "publication_date": "2023-11-06",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Siying Zhu"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Jiawei Zheng"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Qianli Ma"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEJBRkVGQkZFQ0M",
+        "title": "DSformer: A Double Sampling Transformer for Multivariate Time Series Long-term Prediction",
+        "doi": "10.1145/3583780.3614851",
+        "publication_date": "2023-10-21",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Chengqing Yu"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Fei Wang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Zezhi Shao"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Tao Sun"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Lin Wu"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Yongjun Xu"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEE4RkZGRTlGOEM",
+        "title": "A Transformer-based Framework for Multivariate Time Series Representation Learning",
+        "doi": "10.1145/3447548.3467401",
+        "publication_date": "2021-08-12",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "George Zerveas"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Srideepika Jayaraman"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Dhaval Patel"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Anuradha Bhamidipaty"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Carsten Eickhoff"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEI5R0I4REVBQkE",
+        "title": "A Convolutional Transformer Model for Multivariate Time Series Prediction",
+        "doi": "10.1109/access.2022.3203416",
+        "publication_date": "2022-01-01",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Dong-Keon Kim"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Kwangsu Kim"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEE4QThDNzdDR0c",
+        "title": "Pyramid Vision Transformer: A Versatile Backbone for Dense Prediction without Convolutions",
+        "doi": "10.1109/iccv48922.2021.00061",
+        "publication_date": "2021-10-01",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Wenhai Wang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Enze Xie"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Xiang Li"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Deng-Ping Fan"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Kaitao Song"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Ding Liang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Tong Lü"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Ping Luo"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Ling Shao"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEE4RkI4OUU4Q0U",
+        "title": "Learning Graph Structures With Transformer for Multivariate Time-Series Anomaly Detection in IoT",
+        "doi": "10.1109/jiot.2021.3100509",
+        "publication_date": "2021-07-27",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Zekai Chen"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Dingshuo Chen"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Xiao Zhang"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Zixuan Yuan"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Xiuzhen Cheng"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEE3NzlFN0dERkc",
+        "title": "Deep Transformer Models for Time Series Forecasting: The Influenza Prevalence Case",
+        "doi": "10.48550/arxiv.2001.08317",
+        "publication_date": "2020-01-01",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Neo Wu"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Bradley Green"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Xue Ben"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Shawn O’Banion"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZDlHQkdCQkdEREc",
+        "title": "A Review of Deep Learning Models for Time Series Prediction",
+        "doi": "10.1109/jsen.2019.2923982",
+        "publication_date": "2019-06-20",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Zhongyang Han"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Jun Zhao"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Henry Leung"
+            }
+          },
+          {
+            "author": {
+              "display_name": "King Ma"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Wei Wang"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ZEE3QUJFQkc4QUU",
+        "title": "Traffic transformer: Capturing the continuity and periodicity of time series for traffic forecasting",
+        "doi": "10.1111/tgis.12644",
+        "publication_date": "2020-06-01",
+        "authorships": [
+          {
+            "author": {
+              "display_name": "Ling Cai"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Krzysztof Janowicz"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Gengchen Mai"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Bo Yan"
+            }
+          },
+          {
+            "author": {
+              "display_name": "Rui Zhu"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "doi_links": {
+    "results": {
+      "bindings": [
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1609/aaai.v35i12.17325"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3177318507"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1109/tnnls.2023.3327416"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W4388430464"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1145/3583780.3614851"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W4387848755"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1145/3447548.3467401"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3188872815"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1109/access.2022.3203416"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W4294167343"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1109/iccv48922.2021.00061"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3131500599"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1109/jiot.2021.3100509"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3184127157"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.48550/arxiv.2001.08317"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3002709689"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1109/jsen.2019.2923982"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W2949449669"
+          }
+        },
+        {
+          "doi": {
+            "type": "literal",
+            "value": "https://doi.org/10.1111/tgis.12644"
+          },
+          "work": {
+            "type": "uri",
+            "value": "https://semopenalex.org/work/W3034749137"
+          }
+        }
+      ]
+    }
+  },
+  "captured_at": "2026-11-21T13:29:53+08:00",
+  "scope": "Acemap top 10 with selected fields, all DOI links, selected SemOpenAlex candidate rows with complete evidence for those rows."
+}
