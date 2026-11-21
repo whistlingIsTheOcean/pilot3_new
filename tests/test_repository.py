@@ -15,6 +15,17 @@ class RepositoryTests(unittest.TestCase):
         requirements = (REPOSITORY / "pilot_project.md").read_text(encoding="utf-8")
         self.assertIn("# AI 3602 Pilot Project 期末项目先导作业", requirements)
 
+    def test_project_plan_records_agreed_search_limits_and_date_boundary(self):
+        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        for decision in (
+            "Acemap 前 10 条",
+            "最多 4 篇",
+            "最多 8 条",
+            "`after 2024` 从 2024-01-01 起，包含当天",
+        ):
+            with self.subTest(decision=decision):
+                self.assertIn(decision, plan)
+
     def test_conceptnet_archive_contains_assertions_and_passes_integrity_check(self):
         archive_path = REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz"
         with gzip.open(archive_path, "rb") as archive:
