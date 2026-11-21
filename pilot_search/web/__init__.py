@@ -40,12 +40,20 @@ class SearchHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
             if not isinstance(payload, dict) or not isinstance(payload.get("query"), str):
                 raise ValueError("invalid query")
+            choices = payload.get("author_choices", {})
+            if not isinstance(choices, dict) or any(
+                not key.isdecimal() or not isinstance(value, str) for key, value in choices.items()
+            ):
+                raise ValueError("invalid author choices")
         except ValueError:
             self._json(HTTPStatus.BAD_REQUEST, {"error": "请提供有效的搜索内容"})
             return
 
         try:
-            result = search(payload["query"])
+            result = search(
+                payload["query"], slots=payload.get("slots", "rules"),
+                router=payload.get("router", "rules"), author_choices=choices,
+            )
         except ValueError as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return

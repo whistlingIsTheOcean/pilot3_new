@@ -1,0 +1,55 @@
+{
+  "parser": [
+    {
+      "query": "VLA models after 2024",
+      "kind": "paper_search",
+      "slots": {"topic": "VLA models", "date_from": "2024-01-01", "authors": [], "sort": "relevance"}
+    },
+    {
+      "query": "Show me papers on decoder-only models before 2024",
+      "kind": "paper_search",
+      "slots": {"topic": "decoder-only models", "date_to": "2024-12-31", "authors": []}
+    },
+    {
+      "query": "latest works of andreu karparthy",
+      "kind": "author_works",
+      "slots": {"topic": "", "authors": [{"role": "include", "name": "andreu karparthy"}], "sort": "latest"}
+    },
+    {
+      "query": "world model not from Lecun",
+      "kind": "paper_search",
+      "slots": {"topic": "world model", "authors": [{"role": "exclude", "name": "Lecun"}]}
+    },
+    {
+      "query": "world models with Yann LeCun as an author",
+      "kind": "paper_search",
+      "slots": {"topic": "world models", "authors": [{"role": "include", "name": "Yann LeCun"}]}
+    },
+    {
+      "query": "transformer papers published March 2024",
+      "kind": "paper_search",
+      "slots": {"topic": "transformer papers", "date_from": "2024-03-01", "date_to": "2024-03-31"}
+    },
+    {
+      "query": "I need a technique to predict the next readings from a sensor stream.",
+      "kind": "method_discovery",
+      "slots": {"authors": [], "date_from": null, "date_to": null}
+    },
+    {
+      "query": "Which neural architectures can assign a class to each pixel of a photograph?",
+      "kind": "method_discovery",
+      "slots": {"authors": [], "date_from": null, "date_to": null}
+    },
+    {
+      "query": "How can neural networks deal with temporal information?",
+      "kind": "method_discovery",
+      "slots": {"authors": [], "date_from": null, "date_to": null}
+    }
+  ],
+  "task_anchors": [
+    {"task": "temporal information", "expected": "time_series_forecasting"},
+    {"task": "estimating the next values in regularly sampled measurements", "expected": "time_series_forecasting"},
+    {"task": "image segmentation", "expected": "image_segmentation"},
+    {"task": "assign a category to every pixel in a photograph", "expected": "image_segmentation"}
+  ]
+}

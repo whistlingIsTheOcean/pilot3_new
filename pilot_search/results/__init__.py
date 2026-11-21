@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from pilot_search.identity import text_words
 from pilot_search.models import Candidate, Paper
+from pilot_search.results.constraints import publication_order
 
 
 STOP_WORDS = frozenset("a an and about for from in of on paper papers the to with".split())
@@ -51,6 +52,8 @@ def rank_candidates(
     baseline: tuple[Paper, ...],
     candidates: tuple[Candidate, ...],
     limit: int,
+    *,
+    latest=False,
 ) -> tuple[Candidate, ...]:
     grouped: dict[str, Candidate] = {}
     for candidate in candidates:
@@ -76,4 +79,6 @@ def rank_candidates(
         candidate.paper.title.casefold(),
         candidate.paper.id,
     ))
+    if latest:
+        survivors.sort(key=lambda candidate: publication_order(candidate.paper), reverse=True)
     return tuple(survivors[:limit])

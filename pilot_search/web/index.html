@@ -26,11 +26,48 @@
       </form>
       <div class="examples" aria-label="示例查询">
         <button type="button" data-query="transformer for time series prediction">Transformer 时序预测</button>
-        <button type="button" data-query="vision-language-action models">VLA 模型</button>
-        <button type="button" data-query="world model">世界模型</button>
+        <button type="button" data-query="VLA models after 2024">2024 年起的 VLA 模型</button>
+        <button type="button" data-query="latest works of andreu karparthy">Karpathy 的近期作品</button>
+        <button type="button" data-query="How can neural networks deal with temporal information?">时序方法发现</button>
       </div>
+      <details class="experiment">
+        <summary>解析实验</summary>
+        <div class="experiment-options">
+          <label>槽位抽取
+            <select id="slots">
+              <option value="rules">规则</option>
+              <option value="spacy">规则＋spaCy</option>
+            </select>
+          </label>
+          <label>意图分类
+            <select id="router">
+              <option value="rules">规则</option>
+              <option value="bart">BART</option>
+            </select>
+          </label>
+        </div>
+      </details>
       <p id="search-status" class="status" role="status" aria-live="polite"></p>
     </section>
+
+    <div class="results" id="query-details" hidden>
+      <details class="result-section">
+        <summary id="analysis-summary">查询解析</summary>
+        <pre id="parsed-intent"></pre>
+      </details>
+      <div class="result-message" id="search-notices" aria-live="polite"></div>
+      <section class="result-section" id="author-section" hidden>
+        <h2>确认作者</h2>
+        <form id="author-form">
+          <div id="author-options"></div>
+          <button type="submit">使用所选作者搜索</button>
+        </form>
+      </section>
+      <section class="result-section" id="method-section" hidden>
+        <h2>CS-KG 2.0 方法与论文证据</h2>
+        <ul id="method-paths"></ul>
+      </section>
+    </div>
 
     <div id="results" class="results" hidden>
       <section class="result-section" aria-labelledby="baseline-title">

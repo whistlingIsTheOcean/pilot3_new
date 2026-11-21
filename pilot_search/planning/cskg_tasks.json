@@ -1,0 +1,89 @@
+{
+  "source": "https://zenodo.org/records/14167682",
+  "release": "CS-KG 2.0 v1.0, csv_release_v1.zip",
+  "scope": "Selected usesMethod and solvesTask records with one wasDerivedFrom work ID per statement. Task descriptions and aliases are maintained locally for retrieval.",
+  "tasks": [
+    {
+      "id": "time_series_forecasting",
+      "name": "time series forecasting",
+      "description": "Predict future values from time-ordered observations or measurements, modeling temporal information, trends and dependencies in sequences.",
+      "aliases": [
+        "time series prediction",
+        "temporal information",
+        "temporal modeling"
+      ],
+      "methods": [
+        {
+          "id": "lstms",
+          "name": "LSTM",
+          "relation": "usesMethod",
+          "statement": "30000442",
+          "paper": "W4206707900",
+          "source_member": "csv_release/cskg_data_14.csv"
+        },
+        {
+          "id": "gru_neural_network",
+          "name": "GRU neural network",
+          "relation": "usesMethod",
+          "statement": "19454076",
+          "paper": "W2766799878",
+          "source_member": "csv_release/cskg_data_9.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_segmentation",
+      "name": "image segmentation",
+      "description": "Assign labels to individual pixels or divide a photograph or image into meaningful regions with object boundaries and segmentation masks.",
+      "aliases": [
+        "segment images",
+        "pixelwise segmentation"
+      ],
+      "methods": [
+        {
+          "id": "u_net_deep_neural_network",
+          "name": "U-Net",
+          "relation": "usesMethod",
+          "statement": "31897639",
+          "paper": "W3109935580",
+          "source_member": "csv_release/cskg_data_15.csv"
+        },
+        {
+          "id": "mask_r_cnn",
+          "name": "Mask R-CNN",
+          "relation": "usesMethod",
+          "statement": "45054",
+          "paper": "W3009564826",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "object_detection",
+      "name": "object detection",
+      "description": "Locate objects in images with bounding boxes, identifying distinct objects and predicting spatial coordinates and class labels.",
+      "aliases": [
+        "detect objects",
+        "bounding boxes"
+      ],
+      "methods": [
+        {
+          "id": "yolo_v2",
+          "name": "YOLOv2",
+          "relation": "usesMethod",
+          "statement": "90171",
+          "paper": "W3033117054",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "convolutional_neural_network_feature_extraction",
+          "name": "convolutional neural network feature extraction",
+          "relation": "solvesTask",
+          "statement": "2255004",
+          "paper": "W2996411845",
+          "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    }
+  ]
+}

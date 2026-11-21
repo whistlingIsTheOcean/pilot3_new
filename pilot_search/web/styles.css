@@ -135,6 +135,52 @@ button:disabled { opacity: 0.64; cursor: wait !important; }
   font-size: 0.85rem;
 }
 
+.experiment {
+  margin-top: 1rem;
+  color: var(--muted);
+  text-align: left;
+}
+
+summary { cursor: pointer; font-weight: 650; }
+
+.experiment-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1.3rem;
+  margin-top: 0.8rem;
+}
+
+select, #author-form button {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+
+#query-details { padding-bottom: 0; }
+
+#parsed-intent {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#author-form fieldset {
+  margin: 0 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+#author-form label {
+  display: block;
+  padding: 0.38rem 0;
+}
+
+#author-form input { margin-right: 0.5rem; }
+#author-form button { cursor: pointer; }
+#method-paths { line-height: 1.65; }
+
 .results {
   max-width: 940px;
   margin: 0 auto;

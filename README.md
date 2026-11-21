@@ -1,16 +1,20 @@
 # Pilot 3 · 深度学习论文搜索
 
-使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。第一版的范围和后续迭代见 [PLAN.md](PLAN.md)。
+使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。第二版增加英文日期和作者约束、同名作者消歧，以及基于 CS-KG 2.0 的方法发现。两版范围见 [PLAN.md](PLAN.md)。
 
 ## 打开网页
 
 在仓库根目录用 PowerShell 运行：
 
 ~~~powershell
-python -m pilot_search serve
+& .\.venv\Scripts\python.exe -m pilot_search serve
 ~~~
 
-保持终端运行，在浏览器打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。点击「Transformer 时序预测」或输入 `transformer for time series prediction`。上方列表保留 Acemap 的顺序，下方展示新增论文和每条结果的共享作者证据。页面通过本地 Python 服务实时查询两个公开接口，需要联网。用 `Ctrl+C` 停止服务。端口被占用时可用 `python -m pilot_search serve --port 8001`，再访问对应端口。
+保持终端运行，在浏览器打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，端口被占用时可在启动命令末尾加 `--port 8001`。只需使用规则或关键词锚定时，用普通 `python -m pilot_search serve` 启动即可。
+
+展开搜索框下方的「解析实验」，独立选择槽位抽取和意图分类。查询后的「查询解析」显示实际组合、解析耗时、语义槽、可用的实体片段和发往 Acemap 的检索词。方法发现时，页面还显示方法及来源论文。
+
+日期区间作用于两块结果。`after 2024` 从 2024-01-01 起，`before 2024` 到 2024-12-31 止，均含当天。`latest` 使两块分别按发表日期降序。作者包含和排除只作用于 Acemap 主结果，多跳从通过过滤的主结果选锚点。遇到同名记录时，网页展示作者姓名和代表作品，选择后继续。
 
 ## 命令行
 
@@ -20,13 +24,34 @@ python -m pilot_search search "transformer for time series prediction"
 
 命令行和网页共用同一个搜索入口。JSON 包含查询、`acemap_results`、`multi_hop_results` 和 `enhancement_status`。多跳结果的 `evidence` 给出锚点论文、候选论文、共享作者和共享主题的图谱标识，其中论文的 `authors` 列出本次路径找到的共享作者。
 
-第一版整理首尾空白后将查询词交给 Acemap，时间、作者排除、综述意图和探索式查询属于后续功能。运行只需要 Python 3.10+ 的标准库。
+只检查阶段 1 而不请求搜索接口，可运行以下命令。`--slots spacy` 和 `--router bart` 也适用于 `search`。若搜索返回 `plan.author_selections`，用 `--choose INDEX=AUTHOR_ID` 指定候选。
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m pilot_search analyze "transformer papers published March 2024" --slots spacy
+& .\.venv\Scripts\python.exe -m pilot_search search "latest works of andreu karparthy" --choose 0=SEM4OEJEOUZCQjk
+~~~
+
+## 模型与图谱数据
+
+模型准备好后保存在本地。若在新检出目录安装，运行以下命令：
+
+~~~powershell
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+& .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-models.txt
+& .\.venv\Scripts\python.exe -m pilot_search models all
+~~~
+
+`models all` 准备 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)，权重共约 1.76 GB，存入 `.models`。spaCy 英文模型随依赖安装。解析模型缺失时，选择对应选项会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
+
+方法发现使用 Danilo Dessì 等人发布的 [CS-KG 2.0 v1.0](https://zenodo.org/records/14167682) 的 CSV 子集，覆盖时序预测、图像分割和目标检测。每条记录保留 CSV 成员文件名、原声明 ID、关系和原图所列的一个来源论文 ID。任务描述和别名用于本地锚定。论文搜索仍由 Acemap 完成。[查看配套子集](pilot_search/planning/cskg_tasks.json)
 
 ## 模块
 
 | 目录 | 职责 |
 | --- | --- |
-| [pilot_search/query](pilot_search/query) | 查询输入校验 |
+| [pilot_search/query](pilot_search/query) | 查询校验、槽位抽取、意图分类和解析实验 |
+| [pilot_search/planning](pilot_search/planning) | 检索计划、作者消歧、方法和证据路径 |
 | [pilot_search/acemap](pilot_search/acemap) | 首轮检索，保留上游顺序 |
 | [pilot_search/graph](pilot_search/graph) | DOI 链接，查询同作者、同主题的候选及证据 |
 | [pilot_search/results](pilot_search/results) | 跨结果与版本去重，合并证据，按标题匹配排序 |
@@ -41,3 +66,20 @@ python -B -m unittest discover -s tests -v
 ~~~
 
 [时序预测测试样本](tests/fixtures/time_series.json)保存了 Acemap 首轮前 10 条的必要字段、DOI 链接和 SemOpenAlex 的部分候选及路径。文件头部记录了端点、查询和采集时间。测试可离线使用该样本。实时结果受公开接口的数据覆盖和可用性影响。
+
+模型实验使用[固定查询样本](tests/fixtures/v2_queries.json)。以下命令在本地比较四种解析组合、意图命中、槽位匹配和热态解析耗时，并比较关键词和 BGE 的任务锚定结果。
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.compare_parsers
+~~~
+
+在本机 CPU 上用固定样本实测了 9 条查询。耗时是模型加载后的解析中位数，搜索接口耗时另计。
+
+| 槽位抽取 | 意图分类 | 意图命中 | 已标注槽位全部匹配 | 解析中位耗时 |
+| --- | --- | ---: | ---: | ---: |
+| 规则 | 规则 | 7/9 | 7/9 | 低于 0.1 ms |
+| 规则＋spaCy | 规则 | 7/9 | 9/9 | 7.2 ms |
+| 规则 | BART | 6/9 | 7/9 | 371.9 ms |
+| 规则＋spaCy | BART | 6/9 | 9/9 | 356.5 ms |
+
+spaCy 在这批样本中补出了具体月份和带上下文的人名。BART 找对了两条探索式改写的意图，但将 VLA 日期查询和两条作者约束查询分到了方法发现。四条任务锚定样本中，关键词命中 2 条，BGE 命中 4 条。两项评估的结论限于这批小样本。

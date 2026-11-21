@@ -180,7 +180,7 @@ class SearchTests(unittest.TestCase):
             for index in range(12)
         ), "ok")
         acemap.search.return_value = tuple(Paper(f"b{index}", f"Baseline {index}") for index in range(10))
-        text = "VLA models before 2024"
+        text = "Transformer models for forecasting"
         result = search(f" {text} ", acemap=acemap, graph=graph)
         acemap.search.assert_called_once_with(text, 10)
         graph.enhance.assert_called_once_with(acemap.search.return_value, 4)
@@ -227,7 +227,10 @@ class EntrypointTests(unittest.TestCase):
             for asset in ("/styles.css", "/app.js"):
                 with urlopen(base + asset, timeout=5) as response:
                     self.assertTrue(response.read())
-        self.assertEqual(json.loads(output.getvalue()), from_web)
+        from_cli = json.loads(output.getvalue())
+        for result in (from_cli, from_web):
+            self.assertGreaterEqual(result["analysis"].pop("elapsed_ms"), 0)
+        self.assertEqual(from_cli, from_web)
 
     def test_web_reports_invalid_input_and_acemap_failure(self):
         with local_demo() as base:
