@@ -2,15 +2,37 @@ import csv
 import gzip
 import io
 import json
+import re
 import unittest
 import zipfile
 from pathlib import Path
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
+WHEELHOUSE = REPOSITORY / ".models" / "wheels"
 
 
 class RepositoryTests(unittest.TestCase):
+    @unittest.skipUnless(
+        any(WHEELHOUSE.glob("torch-*.whl")), "offline wheels are included in the submission bundle",
+    )
+    def test_offline_wheelhouse_has_every_pinned_package(self):
+        requirements = (REPOSITORY / "requirements-models.txt").read_text(encoding="utf-8")
+        pinned = {
+            tuple(line.split("=="))
+            for line in requirements.splitlines()
+            if line and not line.startswith("#")
+        }
+        pinned.update({("torch", "2.6.0+cpu"), ("en_core_web_sm", "3.8.0")})
+        expected = {
+            (re.sub(r"[-_.]+", "-", name.lower()), version) for name, version in pinned
+        }
+        available = set()
+        for wheel in WHEELHOUSE.glob("*.whl"):
+            name, version, *_ = wheel.stem.split("-")
+            available.add((re.sub(r"[-_.]+", "-", name.lower()), version))
+        self.assertLessEqual(expected, available)
+
     def test_assignment_requirements_are_present(self):
         requirements = (REPOSITORY / "pilot_project.md").read_text(encoding="utf-8")
         self.assertIn("# AI 3602 Pilot Project 期末项目先导作业", requirements)

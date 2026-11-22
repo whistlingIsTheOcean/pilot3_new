@@ -11,7 +11,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 & .\.venv\Scripts\python.exe -m pilot_search serve --port 8001
 ~~~
 
-安装脚本新建 `.venv`，从官方源安装固定版本的 Python 依赖，并使用提交包自带的模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。`-PyPIIndexUrl https://pypi.tuna.tsinghua.edu.cn/simple` 可切换普通依赖的镜像。CPU 版 PyTorch 使用官方源。
+安装脚本用本机 Python 新建 `.venv`，从 `.models/wheels` 离线安装固定版本的全部依赖，并从提交包加载模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。
 
 保持终端运行，在浏览器打开 [http://127.0.0.1:8001/](http://127.0.0.1:8001/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，也可用 `--port` 改端口。
 
@@ -46,7 +46,7 @@ python -m pilot_search search "transformer for time series prediction" --slots r
 
 ## 模型与图谱数据
 
-提交包中的 `.models/bart` 和 `.models/encoder` 分别保存 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) 的权重、配置及分词器，约 1.76 GB。`.models/wheels/en_core_web_sm-3.8.0-py3-none-any.whl` 是 spaCy 英文模型安装包。必须保留这三项，`setup.ps1` 从本地读取模型。打包时排除已有的 `.venv` 和 Git 历史。
+提交包中的 `.models/bart` 和 `.models/encoder` 分别保存 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) 的权重、配置及分词器，约 1.76 GB。`.models/wheels` 包含锁定依赖、CPU 版 PyTorch 和 spaCy 英文模型的 `.whl`。打包时保留整个 `.models`，排除已有的 `.venv` 和 Git 历史。
 
 仅运行核心搜索时，解析模型缺失会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
 

@@ -1,6 +1,5 @@
 param(
-    [string]$Python = "python",
-    [string]$PyPIIndexUrl = "https://pypi.org/simple"
+    [string]$Python = "python"
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,9 +20,12 @@ try {
     $compatibilityCheck = "import platform, sys; assert sys.platform == 'win32' and sys.version_info[:2] == (3, 13) and platform.machine().upper() == 'AMD64' and sys.maxsize > 2**32, 'Use 64-bit Python 3.13 on Windows.'"
     Invoke-Step -Program $Python -Arguments @("-B", "-c", $compatibilityCheck)
 
-    $wheel = ".models/wheels/en_core_web_sm-3.8.0-py3-none-any.whl"
+    $wheelhouse = ".models/wheels"
+    $spacyModel = Join-Path $wheelhouse "en_core_web_sm-3.8.0-py3-none-any.whl"
+    $torchWheel = Join-Path $wheelhouse "torch-2.6.0+cpu-cp313-cp313-win_amd64.whl"
     $modelFiles = @(
-        $wheel,
+        $spacyModel,
+        $torchWheel,
         ".models/bart/config.json",
         ".models/bart/tokenizer.json",
         ".models/bart/model.safetensors",
@@ -37,8 +39,8 @@ try {
         }
     }
     $wheelHash = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
-    if ((Get-FileHash -LiteralPath $wheel -Algorithm SHA256).Hash -ne $wheelHash) {
-        throw "Checksum mismatch: $wheel"
+    if ((Get-FileHash -LiteralPath $spacyModel -Algorithm SHA256).Hash -ne $wheelHash) {
+        throw "Checksum mismatch: $spacyModel"
     }
 
     $venv = Join-Path $PSScriptRoot ".venv"
@@ -50,14 +52,8 @@ try {
 
     $pip = @("-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input")
     Invoke-Step -Program $venvPython -Arguments ($pip + @(
-        "install", "--index-url", "https://download.pytorch.org/whl/cpu",
-        "--retries", "5", "--timeout", "30", "--no-deps", "--only-binary=:all:",
-        "torch==2.6.0+cpu"
-    ))
-    Invoke-Step -Program $venvPython -Arguments ($pip + @(
-        "install", "--index-url", $PyPIIndexUrl,
-        "--retries", "5", "--timeout", "30", "--no-deps", "--only-binary=:all:",
-        "-r", "requirements-models.txt", $wheel
+        "install", "--no-index", "--find-links", $wheelhouse, "--no-deps",
+        "--only-binary=:all:", "-r", "requirements-models.txt", $torchWheel, $spacyModel
     ))
     Invoke-Step -Program $venvPython -Arguments ($pip + @("check"))
     Invoke-Step -Program $venvPython -Arguments @("-B", "-m", "scripts.verify_models")
