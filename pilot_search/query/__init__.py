@@ -7,6 +7,10 @@ from pilot_search.models import Analysis, AuthorMention, QueryIntent
 from pilot_search.query.experiments import ModelUnavailable, classify, named_entities
 
 
+DEFAULT_SLOTS = "spacy"
+DEFAULT_ROUTER = "rules"
+
+
 DATE_CLAUSE = re.compile(
     r"\b(?:(?:published|released)\s+)?(after|before|since|until|through|in|from|to)\s+"
     r"((?:[12]\d{3})(?:-\d{2}-\d{2})?)(?![\w-])", re.I,
@@ -24,6 +28,13 @@ METHOD_REQUEST = re.compile(
     r"^(?:what|which)\s+(?:deep learning\s+)?(?:methods?|techniques?|models?|approaches?)\b"
     r".*?\b(?:for|used (?:to|in)|to (?:handle|solve|perform))\s+(.+)$", re.I,
 )
+EXPLORATORY_CUE = re.compile(
+    r"^(?:how\s+(?:can|could|do|does|should|would|is|are|to)\s+\S+"
+    r"|(?:what|which)\s+(?:[\w-]+\s+){0,4}(?:methods?|techniques?|approaches?|algorithms?|architectures?|models?)\b"
+    r"|(?:i\s+(?:need|want|am looking for)|suggest|recommend|find)\s+"
+    r"(?:an?\s+|some\s+)?(?:methods?|techniques?|approaches?|algorithms?|architectures?|models?)\b)",
+    re.I,
+)
 PAPER_PREFIX = re.compile(
     r"^(?:(?:please\s+)?(?:find|show me|search for|list)\s+)?"
     r"(?:papers?|works|publications|research)\s+(?:on|about|for)\s+", re.I,
@@ -38,7 +49,7 @@ def normalize_query(text: str) -> str:
     return query
 
 
-def analyze(text: str, *, slots: str = "rules", router: str = "rules") -> Analysis:
+def analyze(text: str, *, slots: str = DEFAULT_SLOTS, router: str = DEFAULT_ROUTER) -> Analysis:
     if slots not in ("rules", "spacy") or router not in ("rules", "bart"):
         raise ValueError("未知的槽位抽取或意图分类选项")
     start = perf_counter()
@@ -69,9 +80,23 @@ def analyze(text: str, *, slots: str = "rules", router: str = "rules") -> Analys
     else:
         kind = "paper_search"
 
+    bart_scores = {}
+    bart_intent = None
     if router == "bart":
         try:
-            kind = classify(query)
+            bart_scores = classify(query)
+            bart_intent = max(bart_scores, key=bart_scores.__getitem__)
+            if (
+                kind == "paper_search"
+                and bart_intent == "method_discovery"
+                and not PAPER_PREFIX.match(remaining)
+                and EXPLORATORY_CUE.match(topic)
+            ):
+                kind = "method_discovery"
+            if bart_intent != kind:
+                notices.append(
+                    f"BART 建议「{bart_intent}」，根据查询中的明确表达，实际按「{kind}」执行。"
+                )
         except ModelUnavailable as error:
             notices.append(str(error))
             router = "rules"
@@ -92,6 +117,8 @@ def analyze(text: str, *, slots: str = "rules", router: str = "rules") -> Analys
         round((perf_counter() - start) * 1000, 1),
         tuple((label, query[first:last]) for label, first, last in entities),
         tuple(notices),
+        bart_intent,
+        {label: round(score, 4) for label, score in bart_scores.items()},
     )
 
 

@@ -9,6 +9,8 @@ from pilot_search.query.experiments import ModelUnavailable, encode
 
 DATA = Path(__file__).with_name("cskg_tasks.json")
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+MIN_TASK_SIMILARITY = 0.62
+MIN_TASK_MARGIN = 0.035
 
 
 @lru_cache(maxsize=1)
@@ -19,6 +21,11 @@ def task_records():
 @lru_cache(maxsize=1)
 def task_vectors():
     return encode(tuple(f'{task["name"]}: {task["description"]}' for task in task_records()))
+
+
+def _semantic_scores(text):
+    vector = encode((QUERY_PREFIX + text,))[0]
+    return (task_vectors() @ vector).tolist()
 
 
 def _keyword_scores(text, tasks):
@@ -40,9 +47,8 @@ def discover(text, *, semantic=True):
     mode = "文本向量"
     if semantic:
         try:
-            vector = encode((QUERY_PREFIX + text,))[0]
-            scores = (task_vectors() @ vector).tolist()
-            minimum_score = 0.50
+            scores = _semantic_scores(text)
+            minimum_score = MIN_TASK_SIMILARITY
         except ModelUnavailable as error:
             notices.append(str(error))
             semantic = False
@@ -51,8 +57,10 @@ def discover(text, *, semantic=True):
         minimum_score = 0.60
         mode = "关键词"
 
-    index = max(range(len(tasks)), key=scores.__getitem__)
-    if scores[index] < minimum_score:
+    ranked = sorted(range(len(tasks)), key=scores.__getitem__, reverse=True)
+    index = ranked[0]
+    ambiguous = semantic and len(ranked) > 1 and scores[index] - scores[ranked[1]] < MIN_TASK_MARGIN
+    if scores[index] < minimum_score or ambiguous:
         notices.append(f"{mode}锚定未在当前 CS-KG 2.0 子集中找到匹配任务。已用任务描述检索论文。")
         return (text,), (), tuple(notices)
 

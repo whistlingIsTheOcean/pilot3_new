@@ -3,7 +3,7 @@ import json
 from dataclasses import asdict
 
 from pilot_search.search import search
-from pilot_search.query import analyze
+from pilot_search.query import DEFAULT_ROUTER, DEFAULT_SLOTS, analyze
 from pilot_search.query.experiments import download_models
 from pilot_search.transport import DataSourceError
 from pilot_search.web import serve
@@ -19,8 +19,8 @@ def main(argv=None) -> int:
     analyze_parser = subcommands.add_parser("analyze", help="show stage 1 without calling the search APIs")
     analyze_parser.add_argument("query")
     for command in (search_parser, analyze_parser):
-        command.add_argument("--slots", choices=("rules", "spacy"), default="rules")
-        command.add_argument("--router", choices=("rules", "bart"), default="rules")
+        command.add_argument("--slots", choices=("spacy", "rules"), default=DEFAULT_SLOTS)
+        command.add_argument("--router", choices=("rules", "bart"), default=DEFAULT_ROUTER)
     models = subcommands.add_parser("models", help="download optional local transformer weights")
     models.add_argument("kind", choices=("bart", "encoder", "all"))
     serve_parser = subcommands.add_parser("serve", help="start the local web demo")

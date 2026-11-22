@@ -4,7 +4,7 @@ from pilot_search.acemap import AcemapClient
 from pilot_search.graph import SemOpenAlexClient
 from pilot_search.models import SearchResult
 from pilot_search.planning import create_plan
-from pilot_search.query import analyze
+from pilot_search.query import DEFAULT_ROUTER, DEFAULT_SLOTS, analyze
 from pilot_search.results import rank_candidates
 from pilot_search.results.constraints import author_status, date_status, publication_order
 
@@ -20,8 +20,8 @@ def search(
     *,
     acemap: AcemapClient | None = None,
     graph: SemOpenAlexClient | None = None,
-    slots: str = "rules",
-    router: str = "rules",
+    slots: str = DEFAULT_SLOTS,
+    router: str = DEFAULT_ROUTER,
     author_choices: dict[str, str] | None = None,
     semantic: bool = True,
 ) -> SearchResult:

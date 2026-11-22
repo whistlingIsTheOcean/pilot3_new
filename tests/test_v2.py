@@ -45,19 +45,48 @@ class ParsingTests(unittest.TestCase):
         start = text.index("Yann LeCun")
         with (
             patch("pilot_search.query.named_entities", return_value=(("PERSON", start, start + len("Yann LeCun")),)),
-            patch("pilot_search.query.classify", return_value="paper_search"),
+            patch("pilot_search.query.classify", return_value={"paper_search": 0.9}),
         ):
+            rules_only = analyze(text, slots="rules")
             default = analyze(text)
             assisted = analyze(text, slots="spacy", router="bart")
-        self.assertFalse(default.intent.authors)
+        self.assertFalse(rules_only.intent.authors)
+        self.assertEqual((default.slots, default.router), ("spacy", "rules"))
+        self.assertEqual(default.intent.authors[0].name, "Yann LeCun")
         self.assertEqual(assisted.intent.authors[0].name, "Yann LeCun")
         self.assertEqual((assisted.slots, assisted.router), ("spacy", "bart"))
 
     def test_model_fallback_is_explicit(self):
         with patch("pilot_search.query.classify", side_effect=ModelUnavailable("unavailable")):
-            result = analyze("VLA papers", router="bart")
+            result = analyze("VLA papers", slots="rules", router="bart")
         self.assertEqual(result.router, "rules")
         self.assertEqual(result.notices, ("unavailable",))
+
+    def test_bart_cannot_route_a_topic_and_date_to_method_discovery(self):
+        scores = {"paper_search": 0.092, "author_works": 0.140, "method_discovery": 0.768}
+        with patch("pilot_search.query.classify", return_value=scores):
+            result = analyze("VLA models after 2024", router="bart")
+        self.assertEqual(result.bart_intent, "method_discovery")
+        self.assertEqual(result.bart_scores, scores)
+        self.assertEqual(result.intent.kind, "paper_search")
+        self.assertEqual(result.intent.date_from, "2024-01-01")
+        self.assertIsNone(result.intent.task)
+        self.assertTrue(result.notices)
+
+    def test_explicit_paper_goal_has_priority_over_bart(self):
+        with patch("pilot_search.query.classify", return_value={"method_discovery": 0.99}):
+            result = analyze("Find papers on algorithms for image segmentation", router="bart")
+        self.assertEqual(result.intent.kind, "paper_search")
+
+    def test_bart_can_route_an_explicit_method_request_with_a_date(self):
+        scores = {"method_discovery": 0.557, "paper_search": 0.440, "author_works": 0.003}
+        with patch("pilot_search.query.classify", return_value=scores):
+            result = analyze(
+                "I need a technique to predict sensor readings after 2024.", router="bart",
+            )
+        self.assertEqual(result.intent.kind, "method_discovery")
+        self.assertEqual(result.intent.date_from, "2024-01-01")
+        self.assertNotIn("2024", result.intent.task)
 
     def test_month_slot_requires_the_date_span_and_its_cue(self):
         text = "transformer papers published March 2024"
@@ -93,6 +122,19 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.graph.enhance.call_args.args[0], result.acemap_results)
         self.assertTrue(any("Acemap 主结果" in notice and "日期无法核验" in notice for notice in result.notices))
         self.assertTrue(any("多跳结果" in notice and "日期无法核验" in notice for notice in result.notices))
+
+    def test_vla_keeps_its_topic_when_bart_suggests_method_discovery(self):
+        self.acemap.search.return_value = (paper("vla", "2024-01-01"),)
+        with (
+            patch("pilot_search.query.classify", return_value={"method_discovery": 0.768}),
+            patch("pilot_search.planning.discover") as discover,
+        ):
+            result = search("VLA models after 2024", acemap=self.acemap, graph=self.graph, router="bart")
+        discover.assert_not_called()
+        self.assertFalse(result.plan.method_paths)
+        self.acemap.search.assert_called_once_with(
+            "vision-language-action models", 10, page=1, years=(2024, 9999),
+        )
 
     def test_exclusion_checks_all_main_authors_but_allows_them_in_graph(self):
         self.acemap.find_authors.return_value = (AuthorOption("excluded", "Yann LeCun"),)
@@ -142,6 +184,24 @@ class ExecutionTests(unittest.TestCase):
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_semantic_anchoring_rejects_weak_or_ambiguous_matches(self):
+        for scores in ((0.584, 0.549, 0.564), (0.68, 0.55, 0.66)):
+            with (
+                self.subTest(scores=scores),
+                patch("pilot_search.planning.methods._semantic_scores", return_value=scores),
+            ):
+                queries, paths, notices = discover("VLA models")
+                self.assertEqual(queries, ("VLA models",))
+                self.assertEqual(paths, ())
+                self.assertIn("子集", notices[-1])
+
+    def test_semantic_anchoring_accepts_a_related_paraphrase(self):
+        with patch(
+            "pilot_search.planning.methods._semantic_scores", return_value=(0.540, 0.728, 0.686),
+        ):
+            _, paths, _ = discover("assign a class to each pixel of a photograph")
+        self.assertEqual(paths[0].task_id, "image_segmentation")
+
     def test_verified_task_paths_have_source_statements_and_works(self):
         for description, task, expected in (
             ("temporal information", "time_series_forecasting", "LSTM"),

@@ -216,24 +216,33 @@ class RankingTests(unittest.TestCase):
 
 class EntrypointTests(unittest.TestCase):
     def test_cli_and_web_api_return_the_same_papers(self):
-        with replay_search(), local_demo() as base:
+        with (
+            patch("pilot_search.query.named_entities", return_value=()),
+            replay_search(),
+            local_demo() as base,
+        ):
             output = io.StringIO()
             with redirect_stdout(output):
                 self.assertEqual(main(["search", QUERY]), 0)
             with post_search(base, {"query": QUERY}) as response:
                 from_web = json.load(response)
             with urlopen(base, timeout=5) as response:
-                self.assertIn("多跳搜索结果", response.read().decode("utf-8"))
+                html = response.read().decode("utf-8")
+                self.assertIn("多跳搜索结果", html)
+                self.assertRegex(html, r'<select id="slots">\s*<option value="spacy">')
+                self.assertRegex(html, r'<select id="router">\s*<option value="rules">')
             for asset in ("/styles.css", "/app.js"):
                 with urlopen(base + asset, timeout=5) as response:
                     self.assertTrue(response.read())
         from_cli = json.loads(output.getvalue())
         for result in (from_cli, from_web):
             self.assertGreaterEqual(result["analysis"].pop("elapsed_ms"), 0)
+            self.assertEqual((result["analysis"]["slots"], result["analysis"]["router"]),
+                             ("spacy", "rules"))
         self.assertEqual(from_cli, from_web)
 
     def test_web_reports_invalid_input_and_acemap_failure(self):
-        with local_demo() as base:
+        with patch("pilot_search.query.named_entities", return_value=()), local_demo() as base:
             for payload in ({"query": " "}, {"query": 123}, []):
                 with self.subTest(payload=payload), self.assertRaises(HTTPError) as response:
                     post_search(base, payload)

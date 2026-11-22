@@ -4,6 +4,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from pilot_search.query import DEFAULT_ROUTER, DEFAULT_SLOTS
 from pilot_search.search import search
 from pilot_search.transport import DataSourceError
 
@@ -51,8 +52,8 @@ class SearchHandler(BaseHTTPRequestHandler):
 
         try:
             result = search(
-                payload["query"], slots=payload.get("slots", "rules"),
-                router=payload.get("router", "rules"), author_choices=choices,
+                payload["query"], slots=payload.get("slots", DEFAULT_SLOTS),
+                router=payload.get("router", DEFAULT_ROUTER), author_choices=choices,
             )
         except ValueError as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})

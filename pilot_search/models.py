@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 
@@ -66,6 +66,8 @@ class Analysis:
     elapsed_ms: float = 0
     entities: tuple[tuple[str, str], ...] = ()
     notices: tuple[str, ...] = ()
+    bart_intent: str | None = None
+    bart_scores: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

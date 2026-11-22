@@ -143,6 +143,7 @@ function renderDetails(data, payload) {
   document.querySelector("#parsed-intent").textContent = JSON.stringify({
     ...analysis.intent,
     ...(analysis.entities.length ? { entities: analysis.entities } : {}),
+    ...(analysis.bart_intent ? { bart_intent: analysis.bart_intent, bart_scores: analysis.bart_scores } : {}),
     search_terms: plan.queries,
   }, null, 2);
 

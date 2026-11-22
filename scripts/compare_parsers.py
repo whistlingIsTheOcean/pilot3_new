@@ -27,6 +27,8 @@ def main():
                 "query": case["query"],
                 "kind": observed["kind"],
                 "kind_matches": observed["kind"] == case["kind"],
+                "bart_intent": result.bart_intent,
+                "bart_matches": result.bart_intent == case["kind"] if result.bart_intent else None,
                 "slots_match": all(observed[key] == value for key, value in case["slots"].items()),
                 "elapsed_ms": result.elapsed_ms,
             })
@@ -34,6 +36,9 @@ def main():
             "slots": slots,
             "router": router,
             "kind_matches": sum(row["kind_matches"] for row in rows),
+            "raw_bart_matches": (
+                sum(row["bart_matches"] for row in rows) if router == "bart" else None
+            ),
             "slots_match": sum(row["slots_match"] for row in rows),
             "median_elapsed_ms": median(row["elapsed_ms"] for row in rows),
             "cases": rows,

@@ -91,8 +91,8 @@ def classify(text):
         )
         entailment = next(value for key, value in model.config.label2id.items() if key.lower() == "entailment")
         with torch.inference_mode():
-            scores = model(**encoded).logits[:, entailment]
-    return tuple(LABELS)[scores.argmax().item()]
+            scores = model(**encoded).logits[:, entailment].softmax(dim=0).tolist()
+    return dict(zip(LABELS, scores))
 
 
 def encode(texts):

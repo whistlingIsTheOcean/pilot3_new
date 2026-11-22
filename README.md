@@ -12,7 +12,7 @@
 
 保持终端运行，在浏览器打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，端口被占用时可在启动命令末尾加 `--port 8001`。只需使用规则或关键词锚定时，用普通 `python -m pilot_search serve` 启动即可。
 
-展开搜索框下方的「解析实验」，独立选择槽位抽取和意图分类。查询后的「查询解析」显示实际组合、解析耗时、语义槽、可用的实体片段和发往 Acemap 的检索词。方法发现时，页面还显示方法及来源论文。
+展开搜索框下方的「解析实验」，独立选择槽位抽取和意图分类。网页和 CLI 默认使用规则＋spaCy 抽取槽位，使用规则判定意图。查询后的「查询解析」显示实际组合、解析耗时、语义槽、可用的实体片段和发往 Acemap 的检索词。启用 BART 时，同时显示原始最高分标签与各标签相对分数。实际执行的意图见 `kind`。方法发现匹配到图谱任务时，页面还显示方法及来源论文。
 
 日期区间作用于两块结果。`after 2024` 从 2024-01-01 起，`before 2024` 到 2024-12-31 止，均含当天。`latest` 使两块分别按发表日期降序。作者包含和排除只作用于 Acemap 主结果，多跳从通过过滤的主结果选锚点。遇到同名记录时，网页展示作者姓名和代表作品，选择后继续。
 
@@ -24,10 +24,10 @@ python -m pilot_search search "transformer for time series prediction"
 
 命令行和网页共用同一个搜索入口。JSON 包含查询、`acemap_results`、`multi_hop_results` 和 `enhancement_status`。多跳结果的 `evidence` 给出锚点论文、候选论文、共享作者和共享主题的图谱标识，其中论文的 `authors` 列出本次路径找到的共享作者。
 
-只检查阶段 1 而不请求搜索接口，可运行以下命令。`--slots spacy` 和 `--router bart` 也适用于 `search`。若搜索返回 `plan.author_selections`，用 `--choose INDEX=AUTHOR_ID` 指定候选。
+只检查阶段 1 而不请求搜索接口，可运行以下命令。`--slots rules` 和 `--router bart` 也适用于 `search`。若搜索返回 `plan.author_selections`，用 `--choose INDEX=AUTHOR_ID` 指定候选。
 
 ~~~powershell
-& .\.venv\Scripts\python.exe -m pilot_search analyze "transformer papers published March 2024" --slots spacy
+& .\.venv\Scripts\python.exe -m pilot_search analyze "transformer papers published March 2024"
 & .\.venv\Scripts\python.exe -m pilot_search search "latest works of andreu karparthy" --choose 0=SEM4OEJEOUZCQjk
 ~~~
 
@@ -75,11 +75,13 @@ python -B -m unittest discover -s tests -v
 
 在本机 CPU 上用固定样本实测了 9 条查询。耗时是模型加载后的解析中位数，搜索接口耗时另计。
 
-| 槽位抽取 | 意图分类 | 意图命中 | 已标注槽位全部匹配 | 解析中位耗时 |
-| --- | --- | ---: | ---: | ---: |
-| 规则 | 规则 | 7/9 | 7/9 | 低于 0.1 ms |
-| 规则＋spaCy | 规则 | 7/9 | 9/9 | 7.2 ms |
-| 规则 | BART | 6/9 | 7/9 | 371.9 ms |
-| 规则＋spaCy | BART | 6/9 | 9/9 | 356.5 ms |
+| 槽位抽取 | 意图分类 | 执行意图命中 | 原始 BART 标签命中 | 已标注槽位全部匹配 | 解析中位耗时 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 规则 | 规则 | 7/9 | — | 7/9 | 低于 0.1 ms |
+| 规则＋spaCy | 规则 | 7/9 | — | 9/9 | 6.6 ms |
+| 规则 | BART | 9/9 | 6/9 | 7/9 | 347.5 ms |
+| 规则＋spaCy | BART | 9/9 | 6/9 | 9/9 | 358.3 ms |
 
-spaCy 在这批样本中补出了具体月份和带上下文的人名。BART 找对了两条探索式改写的意图，但将 VLA 日期查询和两条作者约束查询分到了方法发现。四条任务锚定样本中，关键词命中 2 条，BGE 命中 4 条。两项评估的结论限于这批小样本。
+spaCy 在这批样本中补出了具体月份和带上下文的人名。BART 找对了两条探索式改写的意图，也把 VLA 日期查询和两条作者约束查询建议为方法发现。执行时，只有查询含明确的方法请求线索才采纳这种切换。可以用 `VLA models after 2024` 对照 `bart_intent` 和 `kind`。
+
+BGE 锚定同时检查最高相似度和前两名差距，当前阈值分别为 0.62 和 0.035。相似度低或前两名难以区分时，以任务描述检索并省略图谱方法证据。四条任务锚定样本中，关键词命中 2 条，BGE 命中 4 条。分数和阈值依赖当前模型及任务索引，两项实验结果限于这批小样本。
