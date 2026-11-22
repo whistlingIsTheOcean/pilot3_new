@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from pilot_search.models import AuthorOption, Candidate, GraphResult, Paper
-from pilot_search.planning.methods import discover
+from pilot_search.planning.methods import discover, task_records
 from pilot_search.query import analyze
 from pilot_search.query.experiments import ModelUnavailable
 from pilot_search.search import search
@@ -184,8 +184,25 @@ class ExecutionTests(unittest.TestCase):
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_expanded_tasks_have_distinct_provenance(self):
+        tasks = task_records()
+        self.assertGreaterEqual(len(tasks), 20)
+        self.assertEqual(len(tasks), len({task["id"] for task in tasks}))
+        statements = set()
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertGreaterEqual(len({edge["id"] for edge in task["methods"]}), 2)
+                for edge in task["methods"]:
+                    self.assertIn(edge["relation"], ("usesMethod", "solvesTask"))
+                    self.assertRegex(edge["statement"], r"^\d+$")
+                    self.assertRegex(edge["paper"], r"^W\d+$")
+                    self.assertRegex(edge["source_member"], r"^csv_release/cskg_data_\d+\.csv$")
+                    self.assertNotIn(edge["statement"], statements)
+                    statements.add(edge["statement"])
+
     def test_semantic_anchoring_rejects_weak_or_ambiguous_matches(self):
         for scores in ((0.584, 0.549, 0.564), (0.68, 0.55, 0.66)):
+            scores += (0.45,) * (len(task_records()) - len(scores))
             with (
                 self.subTest(scores=scores),
                 patch("pilot_search.planning.methods._semantic_scores", return_value=scores),
@@ -196,8 +213,10 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertIn("子集", notices[-1])
 
     def test_semantic_anchoring_accepts_a_related_paraphrase(self):
+        scores = (0.540, 0.728, 0.686)
+        scores += (0.45,) * (len(task_records()) - len(scores))
         with patch(
-            "pilot_search.planning.methods._semantic_scores", return_value=(0.540, 0.728, 0.686),
+            "pilot_search.planning.methods._semantic_scores", return_value=scores,
         ):
             _, paths, _ = discover("assign a class to each pixel of a photograph")
         self.assertEqual(paths[0].task_id, "image_segmentation")
@@ -206,6 +225,9 @@ class DiscoveryTests(unittest.TestCase):
         for description, task, expected in (
             ("temporal information", "time_series_forecasting", "LSTM"),
             ("image segmentation", "image_segmentation", "U-Net"),
+            ("translate between languages", "machine_translation", "Sequence-to-sequence neural model"),
+            ("speech to text", "automatic_speech_recognition", "Neural transducer"),
+            ("predict missing links", "link_prediction", "Community-driven graph convolutional network"),
         ):
             with self.subTest(task=task):
                 terms, paths, notices = discover(description, semantic=False)

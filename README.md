@@ -44,7 +44,7 @@ python -m venv .venv
 
 `models all` 准备 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)，权重共约 1.76 GB，存入 `.models`。spaCy 英文模型随依赖安装。解析模型缺失时，选择对应选项会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
 
-方法发现使用 Danilo Dessì 等人发布的 [CS-KG 2.0 v1.0](https://zenodo.org/records/14167682) 的 CSV 子集，覆盖时序预测、图像分割和目标检测。每条记录保留 CSV 成员文件名、原声明 ID、关系和原图所列的一个来源论文 ID。任务描述和别名用于本地锚定。论文搜索仍由 Acemap 完成。[查看配套子集](pilot_search/planning/cskg_tasks.json)
+方法发现使用 Danilo Dessì 等人发布的 [CS-KG 2.0 v1.0](https://zenodo.org/records/14167682) 的本地 CSV 子集，收录 **23 个深度学习任务及 46 条方法关系**，覆盖计算机视觉、自然语言处理、语音、时序、图学习和推荐系统。每条关系保留 CSV 成员文件名、原声明 ID、关系和原图所列的一个来源论文 ID。任务描述、别名和显示名用于本地检索。首轮论文检索由 Acemap 提供，按作者扩展访问 SemOpenAlex 的在线 SPARQL 接口。[查看任务与证据清单](pilot_search/planning/cskg_tasks.json)
 
 ## 模块
 
@@ -84,4 +84,4 @@ python -B -m unittest discover -s tests -v
 
 spaCy 在这批样本中补出了具体月份和带上下文的人名。BART 找对了两条探索式改写的意图，也把 VLA 日期查询和两条作者约束查询建议为方法发现。执行时，只有查询含明确的方法请求线索才采纳这种切换。可以用 `VLA models after 2024` 对照 `bart_intent` 和 `kind`。
 
-BGE 锚定同时检查最高相似度和前两名差距，当前阈值分别为 0.62 和 0.035。相似度低或前两名难以区分时，以任务描述检索并省略图谱方法证据。四条任务锚定样本中，关键词命中 2 条，BGE 命中 4 条。分数和阈值依赖当前模型及任务索引，两项实验结果限于这批小样本。
+BGE 锚定同时检查最高相似度和前两名差距，阈值分别为 0.62 和 0.035。相似度低或前两名难以区分时，以任务描述检索并省略图谱方法证据。固定样本包含一个领域外输入，以及容易与整图分类混淆的像素级分割描述，可用于观察扩展索引后的任务锚定表现。

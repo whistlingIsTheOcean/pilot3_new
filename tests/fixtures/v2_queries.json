@@ -50,6 +50,12 @@
     {"task": "temporal information", "expected": "time_series_forecasting"},
     {"task": "estimating the next values in regularly sampled measurements", "expected": "time_series_forecasting"},
     {"task": "image segmentation", "expected": "image_segmentation"},
-    {"task": "assign a category to every pixel in a photograph", "expected": "image_segmentation"}
+    {"task": "assign a category to every pixel in a photograph", "expected": "image_segmentation"},
+    {"task": "identify an opinion in a review as favorable or unfavorable", "expected": "sentiment_analysis"},
+    {"task": "enlarge a low-resolution photo while recovering fine detail", "expected": "image_super_resolution"},
+    {"task": "write a sentence that says what is shown in a picture", "expected": "image_captioning"},
+    {"task": "maintain the location and identity of a target across frames", "expected": "object_tracking"},
+    {"task": "recover missing edges between nodes", "expected": "link_prediction"},
+    {"task": "optimal legal procedures for deed registration", "expected": null}
   ]
 }

@@ -1,7 +1,7 @@
 {
   "source": "https://zenodo.org/records/14167682",
   "release": "CS-KG 2.0 v1.0, csv_release_v1.zip",
-  "scope": "Selected usesMethod and solvesTask records with one wasDerivedFrom work ID per statement. Task descriptions and aliases are maintained locally for retrieval.",
+  "scope": "Curated task–method subset extracted from cskg_data_*.csv. Every edge keeps its original predicate, statement ID, source archive member and one wasDerivedFrom work ID. Task descriptions, aliases and display labels were written for this search demo.",
   "tasks": [
     {
       "id": "time_series_forecasting",
@@ -82,6 +82,546 @@
           "statement": "2255004",
           "paper": "W2996411845",
           "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_classification",
+      "name": "image classification",
+      "description": "Assign a single class label to a whole image, for example identifying the type of animal or object shown.",
+      "aliases": [
+        "classify images"
+      ],
+      "methods": [
+        {
+          "id": "deeper_transformer_network",
+          "name": "Deep Transformer network",
+          "relation": "usesMethod",
+          "statement": "57393",
+          "paper": "W3146097248",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "autoencoder",
+          "name": "Autoencoder",
+          "relation": "usesMethod",
+          "statement": "110382",
+          "paper": "W1540938298",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_denoising",
+      "name": "image denoising",
+      "description": "Remove random noise and grain from a corrupted photograph while preserving the original details and edges.",
+      "aliases": [
+        "remove image noise",
+        "denoise images"
+      ],
+      "methods": [
+        {
+          "id": "deep_residual_network",
+          "name": "Deep residual network",
+          "relation": "usesMethod",
+          "statement": "4645159",
+          "paper": "W2896421827",
+          "source_member": "csv_release/cskg_data_2.csv"
+        },
+        {
+          "id": "cnn_architecture",
+          "name": "CNN architecture",
+          "relation": "usesMethod",
+          "statement": "118897",
+          "paper": "W2795760368",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_generation",
+      "name": "image generation",
+      "description": "Synthesize new, realistic images from random latent variables or conditioning inputs such as text prompts.",
+      "aliases": [
+        "image synthesis",
+        "generate images"
+      ],
+      "methods": [
+        {
+          "id": "variational_autoencoder_vae",
+          "name": "Variational autoencoder",
+          "relation": "usesMethod",
+          "statement": "92174",
+          "paper": "W2887669502",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "contextual_gan",
+          "name": "Contextual GAN",
+          "relation": "usesMethod",
+          "statement": "4631594",
+          "paper": "W2884466206",
+          "source_member": "csv_release/cskg_data_2.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_captioning",
+      "name": "image captioning",
+      "description": "Generate a short natural-language sentence that describes what is visible in a photograph.",
+      "aliases": [
+        "describe images in words",
+        "generate image captions"
+      ],
+      "methods": [
+        {
+          "id": "vision_enhanced_and_consensus_aware_transformer",
+          "name": "Vision-enhanced and consensus-aware Transformer",
+          "relation": "usesMethod",
+          "statement": "138967",
+          "paper": "W4285197287",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "bidirectional_lstm_approach",
+          "name": "Bidirectional LSTM",
+          "relation": "usesMethod",
+          "statement": "4463194",
+          "paper": "W3131003920",
+          "source_member": "csv_release/cskg_data_2.csv"
+        }
+      ]
+    },
+    {
+      "id": "image_super_resolution",
+      "name": "image super-resolution",
+      "description": "Upscale a low-resolution image to a higher pixel resolution and recover fine detail.",
+      "aliases": [
+        "upscale low resolution images",
+        "image upscaling"
+      ],
+      "methods": [
+        {
+          "id": "adaptive_cascading_attention_network",
+          "name": "Adaptive cascading attention network",
+          "relation": "usesMethod",
+          "statement": "6709079",
+          "paper": "W3197614075",
+          "source_member": "csv_release/cskg_data_3.csv"
+        },
+        {
+          "id": "frequency_channel_attention",
+          "name": "Frequency channel attention",
+          "relation": "usesMethod",
+          "statement": "2236808",
+          "paper": "W4226001331",
+          "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    },
+    {
+      "id": "face_recognition",
+      "name": "face recognition",
+      "description": "Identify or verify the identity of a person by comparing facial features across images.",
+      "aliases": [
+        "facial recognition",
+        "face verification"
+      ],
+      "methods": [
+        {
+          "id": "pca_based_convolutional_network",
+          "name": "PCA-based convolutional network",
+          "relation": "usesMethod",
+          "statement": "6611232",
+          "paper": "W2591741596",
+          "source_member": "csv_release/cskg_data_3.csv"
+        },
+        {
+          "id": "multi_modal_conditional_gan_mmc_gan",
+          "name": "Multimodal conditional GAN",
+          "relation": "usesMethod",
+          "statement": "2175247",
+          "paper": "W2802233439",
+          "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    },
+    {
+      "id": "object_tracking",
+      "name": "object tracking",
+      "description": "Follow the same target across consecutive video frames while maintaining its identity and position.",
+      "aliases": [
+        "track objects in video",
+        "visual tracking"
+      ],
+      "methods": [
+        {
+          "id": "hierarchical_correlation_siamese_network_hc_siam",
+          "name": "Hierarchical correlation Siamese network",
+          "relation": "usesMethod",
+          "statement": "4444019",
+          "paper": "W3100995930",
+          "source_member": "csv_release/cskg_data_2.csv"
+        },
+        {
+          "id": "convolutional_neural_networks_cnns",
+          "name": "Convolutional neural network",
+          "relation": "usesMethod",
+          "statement": "2185392",
+          "paper": "W2966779483",
+          "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    },
+    {
+      "id": "pose_estimation",
+      "name": "pose estimation",
+      "description": "Estimate anatomical joint positions or body keypoints, such as elbows and knees, from an image or video.",
+      "aliases": [
+        "human pose estimation",
+        "body keypoint estimation"
+      ],
+      "methods": [
+        {
+          "id": "convolution_neural_network",
+          "name": "Convolutional neural network",
+          "relation": "usesMethod",
+          "statement": "10593318",
+          "paper": "W2765534921",
+          "source_member": "csv_release/cskg_data_5.csv"
+        },
+        {
+          "id": "temporal_convolutional_networks_tcns",
+          "name": "Temporal convolutional network",
+          "relation": "usesMethod",
+          "statement": "10604325",
+          "paper": "W3116974125",
+          "source_member": "csv_release/cskg_data_5.csv"
+        }
+      ]
+    },
+    {
+      "id": "action_recognition",
+      "name": "action recognition",
+      "description": "Classify the activity performed by a person in a video clip, such as running or jumping.",
+      "aliases": [
+        "video action recognition",
+        "human activity classification"
+      ],
+      "methods": [
+        {
+          "id": "soft_attention_based_model",
+          "name": "Soft attention model",
+          "relation": "usesMethod",
+          "statement": "14437",
+          "paper": "W2172806452",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "bi_gru_attention_enhanced_unsupervised_network",
+          "name": "Bidirectional GRU with attention",
+          "relation": "usesMethod",
+          "statement": "6581790",
+          "paper": "W4226304069",
+          "source_member": "csv_release/cskg_data_3.csv"
+        }
+      ]
+    },
+    {
+      "id": "machine_translation",
+      "name": "machine translation",
+      "description": "Translate a sentence into another human language while preserving its meaning.",
+      "aliases": [
+        "neural machine translation",
+        "translate between languages"
+      ],
+      "methods": [
+        {
+          "id": "seq2seq_neural_model",
+          "name": "Sequence-to-sequence neural model",
+          "relation": "usesMethod",
+          "statement": "10643004",
+          "paper": "W3086482908",
+          "source_member": "csv_release/cskg_data_5.csv"
+        },
+        {
+          "id": "lstm",
+          "name": "LSTM",
+          "relation": "usesMethod",
+          "statement": "186107",
+          "paper": "W2791738141",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "text_summarization",
+      "name": "text summarization",
+      "description": "Produce a short written overview of a longer document while retaining its main points.",
+      "aliases": [
+        "document summarization",
+        "summarize text"
+      ],
+      "methods": [
+        {
+          "id": "siamese_hierarchical_transformer_encoders",
+          "name": "Siamese hierarchical Transformer encoders",
+          "relation": "usesMethod",
+          "statement": "2198574",
+          "paper": "W3034199673",
+          "source_member": "csv_release/cskg_data_1.csv"
+        },
+        {
+          "id": "attention_mechanism",
+          "name": "Attention mechanism",
+          "relation": "usesMethod",
+          "statement": "4602186",
+          "paper": "W3135660216",
+          "source_member": "csv_release/cskg_data_2.csv"
+        }
+      ]
+    },
+    {
+      "id": "text_classification",
+      "name": "text classification",
+      "description": "Assign a document or message to a general category such as news topic or spam, based on its text.",
+      "aliases": [
+        "document classification",
+        "classify text"
+      ],
+      "methods": [
+        {
+          "id": "attentive_convolutional_transformer",
+          "name": "Attentive convolutional Transformer",
+          "relation": "usesMethod",
+          "statement": "8612764",
+          "paper": "W3174492648",
+          "source_member": "csv_release/cskg_data_4.csv"
+        },
+        {
+          "id": "bi_lstm_cnn_method",
+          "name": "Bidirectional LSTM with CNN",
+          "relation": "usesMethod",
+          "statement": "136267",
+          "paper": "W2907212742",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "named_entity_recognition",
+      "name": "named entity recognition",
+      "description": "Find and label spans of text that name people, organizations, or places.",
+      "aliases": [
+        "extract named entities",
+        "NER"
+      ],
+      "methods": [
+        {
+          "id": "transformer_network",
+          "name": "Transformer network",
+          "relation": "usesMethod",
+          "statement": "132466",
+          "paper": "W3211950664",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "bilstm_cnn_crf_model",
+          "name": "BiLSTM-CNN-CRF",
+          "relation": "usesMethod",
+          "statement": "10716106",
+          "paper": "W3046362746",
+          "source_member": "csv_release/cskg_data_5.csv"
+        }
+      ]
+    },
+    {
+      "id": "sentiment_analysis",
+      "name": "sentiment analysis",
+      "description": "Detect whether a review, opinion, or message expresses a positive, negative, or neutral attitude.",
+      "aliases": [
+        "opinion polarity",
+        "classify review sentiment"
+      ],
+      "methods": [
+        {
+          "id": "bert_encoder_method",
+          "name": "BERT encoder",
+          "relation": "usesMethod",
+          "statement": "10658231",
+          "paper": "W3194284871",
+          "source_member": "csv_release/cskg_data_5.csv"
+        },
+        {
+          "id": "gated_recurrent_unit",
+          "name": "Gated recurrent unit",
+          "relation": "usesMethod",
+          "statement": "59872",
+          "paper": "W2981851313",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "relation_extraction",
+      "name": "relation extraction",
+      "description": "Identify a semantic link between two entities mentioned in text, for example whether a person works for an organization.",
+      "aliases": [
+        "extract entity relations",
+        "extract relations from text"
+      ],
+      "methods": [
+        {
+          "id": "gat_and_gcn_model",
+          "name": "Graph attention and graph convolutional networks",
+          "relation": "usesMethod",
+          "statement": "2351062",
+          "paper": "W3017629827",
+          "source_member": "csv_release/cskg_data_1.csv"
+        },
+        {
+          "id": "multi_head_attention_model",
+          "name": "Multi-head attention",
+          "relation": "usesMethod",
+          "statement": "2230807",
+          "paper": "W4294916434",
+          "source_member": "csv_release/cskg_data_1.csv"
+        }
+      ]
+    },
+    {
+      "id": "automatic_speech_recognition",
+      "name": "automatic speech recognition",
+      "description": "Transcribe spoken audio into the corresponding written words.",
+      "aliases": [
+        "speech recognition",
+        "speech to text",
+        "ASR"
+      ],
+      "methods": [
+        {
+          "id": "neural_transducer_based_system",
+          "name": "Neural transducer",
+          "relation": "usesMethod",
+          "statement": "10539723",
+          "paper": "W2987019345",
+          "source_member": "csv_release/cskg_data_5.csv"
+        },
+        {
+          "id": "large_lstm_based_architecture",
+          "name": "LSTM-based architecture",
+          "relation": "usesMethod",
+          "statement": "14507",
+          "paper": "W3196364802",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "speech_enhancement",
+      "name": "speech enhancement",
+      "description": "Reduce background noise or reverberation in recordings while preserving intelligible spoken audio.",
+      "aliases": [
+        "remove background noise from speech",
+        "speech denoising"
+      ],
+      "methods": [
+        {
+          "id": "recurrent_neural_network",
+          "name": "Recurrent neural network",
+          "relation": "usesMethod",
+          "statement": "37663",
+          "paper": "W3016447038",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "deep_denoising_auto_encoder",
+          "name": "Deep denoising autoencoder",
+          "relation": "usesMethod",
+          "statement": "197657",
+          "paper": "W3209905589",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "anomaly_detection",
+      "name": "anomaly detection",
+      "description": "Identify unusual or abnormal observations that deviate from expected patterns, for example unexpected equipment behavior.",
+      "aliases": [
+        "find anomalies",
+        "outlier detection"
+      ],
+      "methods": [
+        {
+          "id": "autoencoder_architecture",
+          "name": "Autoencoder architecture",
+          "relation": "usesMethod",
+          "statement": "97112",
+          "paper": "W2968774091",
+          "source_member": "csv_release/cskg_data_0.csv"
+        },
+        {
+          "id": "gan_architecture",
+          "name": "GAN architecture",
+          "relation": "usesMethod",
+          "statement": "59667",
+          "paper": "W2896600774",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "link_prediction",
+      "name": "link prediction",
+      "description": "Infer missing or future edges in a graph such as whether two nodes are likely to be connected.",
+      "aliases": [
+        "predict graph edges",
+        "predict missing links"
+      ],
+      "methods": [
+        {
+          "id": "community_driven_graph_convolutional_network",
+          "name": "Community-driven graph convolutional network",
+          "relation": "usesMethod",
+          "statement": "8705391",
+          "paper": "W4206517174",
+          "source_member": "csv_release/cskg_data_4.csv"
+        },
+        {
+          "id": "autoencoder_learning",
+          "name": "Autoencoder learning",
+          "relation": "usesMethod",
+          "statement": "176406",
+          "paper": "W4207083844",
+          "source_member": "csv_release/cskg_data_0.csv"
+        }
+      ]
+    },
+    {
+      "id": "recommender_system",
+      "name": "recommender systems",
+      "description": "Rank personalized items such as movies or products using user preferences, behavior, or feedback.",
+      "aliases": [
+        "item recommendation",
+        "personalized recommendation"
+      ],
+      "methods": [
+        {
+          "id": "hybrid_deep_multi_criteria_model",
+          "name": "Hybrid deep multi-criteria model",
+          "relation": "usesMethod",
+          "statement": "10598855",
+          "paper": "W3206580670",
+          "source_member": "csv_release/cskg_data_5.csv"
+        },
+        {
+          "id": "dilated_convolutional_generative_adversarial_network",
+          "name": "Dilated convolutional GAN",
+          "relation": "usesMethod",
+          "statement": "4559976",
+          "paper": "W3142930009",
+          "source_member": "csv_release/cskg_data_2.csv"
         }
       ]
     }
