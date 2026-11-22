@@ -1,16 +1,29 @@
 # Pilot 3 · 深度学习论文搜索
 
-使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。第二版增加英文日期和作者约束、同名作者消歧，以及基于 CS-KG 2.0 的方法发现。两版范围见 [PLAN.md](PLAN.md)。
+使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。项目也支持英文日期和作者约束、同名作者消歧，以及基于 CS-KG 2.0 的方法发现。
 
-## 打开网页
+## 提交包解压后运行
 
-在仓库根目录用 PowerShell 运行：
+完整示例使用 Windows x64 和 Python 3.13。在解压出来的项目目录运行：
 
 ~~~powershell
-& .\.venv\Scripts\python.exe -m pilot_search serve
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+& .\.venv\Scripts\python.exe -m pilot_search serve --port 8001
 ~~~
 
-保持终端运行，在浏览器打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，端口被占用时可在启动命令末尾加 `--port 8001`。只需使用规则或关键词锚定时，用普通 `python -m pilot_search serve` 启动即可。
+安装脚本新建 `.venv`，从官方源安装固定版本的 Python 依赖，并使用提交包自带的模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。`-PyPIIndexUrl https://pypi.tuna.tsinghua.edu.cn/simple` 可切换普通依赖的镜像。CPU 版 PyTorch 使用官方源。
+
+保持终端运行，在浏览器打开 [http://127.0.0.1:8001/](http://127.0.0.1:8001/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，也可用 `--port` 改端口。
+
+## 快速验证核心搜索
+
+用 Python 标准库即可验证共同作者多跳检索。在线检索需要 Acemap 和 SemOpenAlex 可访问：
+
+~~~powershell
+python -m pilot_search search "transformer for time series prediction" --slots rules
+~~~
+
+## 使用网页
 
 展开搜索框下方的「解析实验」，独立选择槽位抽取和意图分类。网页和 CLI 默认使用规则＋spaCy 抽取槽位，使用规则判定意图。查询后的「查询解析」显示实际组合、解析耗时、语义槽、可用的实体片段和发往 Acemap 的检索词。启用 BART 时，同时显示原始最高分标签与各标签相对分数。实际执行的意图见 `kind`。方法发现匹配到图谱任务时，页面还显示方法及来源论文。
 
@@ -19,7 +32,7 @@
 ## 命令行
 
 ~~~powershell
-python -m pilot_search search "transformer for time series prediction"
+& .\.venv\Scripts\python.exe -m pilot_search search "transformer for time series prediction"
 ~~~
 
 命令行和网页共用同一个搜索入口。JSON 包含查询、`acemap_results`、`multi_hop_results` 和 `enhancement_status`。多跳结果的 `evidence` 给出锚点论文、候选论文、共享作者和共享主题的图谱标识，其中论文的 `authors` 列出本次路径找到的共享作者。
@@ -33,16 +46,9 @@ python -m pilot_search search "transformer for time series prediction"
 
 ## 模型与图谱数据
 
-模型准备好后保存在本地。若在新检出目录安装，运行以下命令：
+提交包中的 `.models/bart` 和 `.models/encoder` 分别保存 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) 的权重、配置及分词器，约 1.76 GB。`.models/wheels/en_core_web_sm-3.8.0-py3-none-any.whl` 是 spaCy 英文模型安装包。必须保留这三项，`setup.ps1` 从本地读取模型。打包时排除已有的 `.venv` 和 Git 历史。
 
-~~~powershell
-python -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch
-& .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-models.txt
-& .\.venv\Scripts\python.exe -m pilot_search models all
-~~~
-
-`models all` 准备 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5)，权重共约 1.76 GB，存入 `.models`。spaCy 英文模型随依赖安装。解析模型缺失时，选择对应选项会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
+仅运行核心搜索时，解析模型缺失会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
 
 方法发现使用 Danilo Dessì 等人发布的 [CS-KG 2.0 v1.0](https://zenodo.org/records/14167682) 的本地 CSV 子集，收录 **23 个深度学习任务及 46 条方法关系**，覆盖计算机视觉、自然语言处理、语音、时序、图学习和推荐系统。每条关系保留 CSV 成员文件名、原声明 ID、关系和原图所列的一个来源论文 ID。任务描述、别名和显示名用于本地检索。首轮论文检索由 Acemap 提供，按作者扩展访问 SemOpenAlex 的在线 SPARQL 接口。[查看任务与证据清单](pilot_search/planning/cskg_tasks.json)
 
@@ -64,6 +70,8 @@ python -m venv .venv
 ~~~powershell
 python -B -m unittest discover -s tests -v
 ~~~
+
+提交包省略开发计划和旧 ConceptNet、CSO 压缩包时，测试会跳过对应的四项仓库检查。已安装模型后，可用 `& .\.venv\Scripts\python.exe -B -m scripts.verify_models` 单独检查随包模型。
 
 [时序预测测试样本](tests/fixtures/time_series.json)保存了 Acemap 首轮前 10 条的必要字段、DOI 链接和 SemOpenAlex 的部分候选及路径。文件头部记录了端点、查询和采集时间。测试可离线使用该样本。实时结果受公开接口的数据覆盖和可用性影响。
 
