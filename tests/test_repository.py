@@ -79,7 +79,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertIsNotNone(diagram)
         flow = diagram.group(1)
         for edge in (
-            "LEFT --> S1", "CHAT --> ROUTE", "PUBLISH --> RESULTS", "MEMORY -->", "EMBED -.-> S6",
+            "LEFT --> S1", "CHAT --> ROUTE", "S3 --> REVIEW", "REQUERY --> S2",
+            "PUBLISH --> RESULTS", "MEMORY -->", "EMBED -.-> S6",
         ):
             with self.subTest(edge=edge):
                 self.assertIn(edge, flow)
@@ -89,14 +90,27 @@ class RepositoryTests(unittest.TestCase):
         )
         for contract in (
             "保留左侧的结果和顺序",
+            "优先在线查询 Acemap",
+            "阶段 2–3 最多补查一轮",
+            "阶段 8 的补查独立计数",
+            "保留先导作业的多跳搜索",
             "`rerank_results(run_id, focus, constraints)`",
             "`get_paper_evidence(run_id, paper_ids, question)`",
             "同一张图、同一邻接归一化、边权和重启率",
             "`favorite_added`、`favorite_removed`",
             "`GraphEmbeddingIndex.neighbors(seed_ids, limit)`",
+            "`/home/yuxuan/数据挖掘/MetaPath2Vec/`",
+            "`/home/yuxuan/数据挖掘/召回-重排/`",
+            "`/data/yuxuan/MetaPath2Vec/`",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, final_plan)
+
+        self.assertIn("[开发文档](DEVELOPMENT.md)", final_plan)
+        development = (REPOSITORY / "DEVELOPMENT.md").read_text(encoding="utf-8")
+        for heading in ("变量和函数命名", "模块边界", "接口约定", "验证与提交"):
+            with self.subTest(heading=heading):
+                self.assertIn(f"## {heading}", development)
 
     @unittest.skipUnless(
         (REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz").is_file(),
