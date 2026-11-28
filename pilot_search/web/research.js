@@ -197,8 +197,10 @@ function addMessage(text, role, citations = []) {
   const message = element("div", text, "message " + role);
   for (const source of citations) {
     const details = element("details");
-    details.append(element("summary", [source.evidence_id, source.paper_id].filter(Boolean).join(" · ")));
-    details.append(element("p", source.text || source.quote), linkedText(source.source_url, "查看论文"));
+    const sourceLabel = source.kind === "full_text" ? "正文" : source.kind === "abstract" ? "摘要" : "标题";
+    details.append(element("summary", [sourceLabel, source.section_title, source.evidence_id, source.paper_id]
+      .filter(Boolean).join(" · ")));
+    details.append(element("p", source.text || source.quote), linkedText(source.source_url, source.kind === "full_text" ? "查看正文" : "查看论文"));
     message.append(details);
   }
   messages.append(message);

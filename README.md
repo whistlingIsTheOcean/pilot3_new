@@ -69,7 +69,13 @@ python -m pilot_search search "transformer for time series prediction" --slots r
 
 ## 模型与图谱数据
 
-提交包中的 `.models/bart` 和 `.models/encoder` 分别保存 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) 的权重、配置及分词器，约 1.76 GB。`.models/wheels` 包含锁定依赖、CPU 版 PyTorch 和 spaCy 英文模型的 `.whl`。打包时保留整个 `.models`，排除已有的 `.venv` 和 Git 历史。
+提交包中的 `.models/bart` 和 `.models/encoder` 分别保存 [BART-MNLI](https://huggingface.co/facebook/bart-large-mnli) 和 [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) 的权重、配置及分词器，约 1.76 GB。离线安装所用的 `.models/wheels` 包含锁定依赖、CPU 版 PyTorch 和 spaCy 英文模型的 `.whl`。具体打包目录见 [搜索指引](SEARCH_GUIDE.md#打包时带哪些文件)。
+
+从代码包联网准备上述两套模型时，在安装依赖后运行：
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m pilot_search models all
+~~~
 
 仅运行核心搜索时，解析模型缺失会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
 

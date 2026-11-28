@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from pilot_search.acemap import AcemapClient
 from pilot_search.answer import generate
-from pilot_search.evidence import EvidenceBundle, check_conditions, get_paper_evidence
+from pilot_search.evidence import EvidenceBundle, asks_for_full_text, asks_for_method, check_conditions, get_paper_evidence
 from pilot_search.graph.expansion import Anchor, Expansion, ResearchGraph
 from pilot_search.identity import normalize_doi, text_words
 from pilot_search.models import AuthorMention, SearchPlan
@@ -293,20 +293,30 @@ class ResearchService:
                     paper_context[paper.id].update(pane=pane, position=position)
         evidence = get_paper_evidence(selected[:5], question)
         answer = generate(question, evidence, complete=self.complete, paper_context=paper_context)
-        if answer.refinement and self.fetch_content is not None:
-            requested = set(answer.refinement.paper_ids)
+        method_focus = asks_for_method(question)
+        explicit_body = asks_for_full_text(question)
+        needs_method_evidence = method_focus and (answer.extractive or not answer.claims or bool(answer.missing_evidence))
+        refinement = answer.refinement
+        if self.fetch_content is not None and (refinement or explicit_body or needs_method_evidence):
+            requested = set(refinement.paper_ids) if refinement and not explicit_body else set()
             related = tuple(paper for paper in selected if not requested or paper.id in requested)[:3]
             extra = get_paper_evidence(
-                selected[:5], answer.refinement.query,
+                selected[:5], refinement.query if refinement else question,
                 fetch_content=lambda paper: self.fetch_content(paper) if paper in related else (),
+                snippets_per_paper=6 if method_focus else 3,
+                prefer_full_text=explicit_body or method_focus, method_focus=method_focus,
             )
-            combined = EvidenceBundle(evidence.paper_ids, tuple(dict.fromkeys((*evidence.snippets, *extra.snippets))),
+            has_full_text = any(snippet.kind == "full_text" for snippet in extra.snippets)
+            combined = EvidenceBundle(evidence.paper_ids, tuple(dict.fromkeys((*extra.snippets, *evidence.snippets))),
                                       extra.unavailable)
-            if combined.snippets != evidence.snippets:
+            if has_full_text or (not (explicit_body or method_focus) and set(combined.snippets) != set(evidence.snippets)):
                 refined = generate(question, combined, complete=self.complete, paper_context=paper_context)
                 if ({snippet.paper_id for snippet in refined.citations} >= {snippet.paper_id for snippet in answer.citations}
                         and (not refined.extractive or answer.extractive)):
                     answer = refined
+            elif explicit_body or needs_method_evidence:
+                note = "本轮未能读取可核验的开放正文，以下回答或摘录基于现有证据。"
+                answer = replace(answer, text=f"{note}\n\n{answer.text}", missing_evidence=(*answer.missing_evidence, note))
         return answer
 
     def _rank_run(self, text, plan, anchors, pool, conditions, attempted, parent, notices, interests, *,

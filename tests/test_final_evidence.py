@@ -3,6 +3,7 @@ from dataclasses import replace
 
 from pilot_search.answer import generate
 from pilot_search.evidence import ContentDocument, check_conditions, get_paper_evidence, validate_citations
+from pilot_search.evidence.open_access import ArticleParser
 from pilot_search.models import Paper
 from pilot_search.transport import DataSourceError
 
@@ -12,6 +13,22 @@ def paper(identifier, abstract=None):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_body_reader_prefers_method_subsections_and_preserves_source_offsets(self):
+        parser = ArticleParser()
+        parser.feed("""<article><h1>Robot control</h1><p>Generalization is difficult.</p>
+          <h2>III Method</h2><h3>III-A Image encoder</h3><p>We train the encoder with adaptation.</p>
+          <h3>III-B Action head</h3><p>We use a diffusion head for the action policy.</p>
+          <h2>IV Baselines</h2><h3>Implementation details</h3><p>The baseline learns an unrelated method.</p>
+        </article>""")
+        body = parser.document("https://arxiv.org/html/2410.14974")
+        result = get_paper_evidence((paper("a", "We discuss models and methods."),), "用了什么方法",
+                                    fetch_content=lambda _: (body,), prefer_full_text=True, method_focus=True,
+                                    snippets_per_paper=2)
+        self.assertEqual({snippet.section_title for snippet in result.snippets}, {"III-A Image encoder", "III-B Action head"})
+        for snippet in result.snippets:
+            self.assertEqual(snippet.kind, "full_text")
+            self.assertEqual(snippet.text, body.text[snippet.start:snippet.end])
+
     def test_abstract_and_full_text_retain_source_offsets_and_stable_ids(self):
         primary = paper("a", "  背景介绍。\nThe benchmark measures accuracy.  ")
         text = "First, the study introduces the method.\n\n  The model was tested with 20% missing values. "

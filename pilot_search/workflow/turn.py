@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 
+from pilot_search.evidence import asks_for_full_text, asks_for_method
 from pilot_search.planning.paper_relations import PaperRelationRequest, relation_request
 from pilot_search.query.research import AuthorPublicationRequest, author_publication_request, exact_year, explicit_topic
 
@@ -26,10 +27,13 @@ class TurnRequest:
     wants_publications: bool
     references_pane: bool
     ordinals: tuple[int, ...]
+    wants_explanation: bool
 
     def action(self, entrypoint, proposed, *, has_run, has_papers):
         if entrypoint == "search" or self.wants_publications:
             return "search"
+        if has_run and has_papers and self.wants_explanation:
+            return "answer"
         if proposed in ("search", "chat", "preference"):
             return proposed
         if has_run and proposed == "rerank":
@@ -57,4 +61,5 @@ def interpret_turn(query):
             _CATALOG.search(query) or (explicit_topic(query) and exact_year(query))
         )
     ))
-    return TurnRequest(author, paper, wants_publications, references_pane, ordinals)
+    wants_explanation = bool(_CONTENT.search(query) or asks_for_method(query) or asks_for_full_text(query))
+    return TurnRequest(author, paper, wants_publications, references_pane, ordinals, wants_explanation)

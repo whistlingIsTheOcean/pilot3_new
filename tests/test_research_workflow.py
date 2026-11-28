@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from pilot_search.evidence import ContentDocument
 from pilot_search.graph.expansion import Anchor, Expansion, GraphPath
 from pilot_search.graph.snapshot import GraphSnapshot
 from pilot_search.models import AuthorOption, Paper, SearchPlan
@@ -314,6 +315,34 @@ class LangGraphWorkflowTests(unittest.TestCase):
                                           "query": "Octo和多跳搜索第一篇各解决了什么问题"})
         self.assertEqual({snippet["paper_id"] for snippet in result["answer"]["citations"]}, {octo.id, other.id})
         self.assertNotIn("run", result)
+
+    def test_method_question_fetches_body_even_without_a_model_refinement_request(self):
+        run = self.service.search("Transformer forecasting")
+        run = replace(run, acemap_results=(OLDER, RECENT))
+        body = ContentDocument("https://example.org/papers/b/body", "We use a diffusion action head.")
+        self.service.fetch_content = Mock(return_value=(body,))
+        session = ResearchSession(self.service)
+        payload = {"user_id": "a" * 32, "session_id": "b" * 32}
+        with patch.object(self.service, "search", return_value=run):
+            session.request("search", {**payload, "query": "Transformer forecasting"})
+
+        def complete(prompt, payload):
+            if prompt.startswith("Acemap paper assistant"):
+                return {"action": "search"}
+            if prompt.startswith("Evidence answer protocol"):
+                excerpt = next(e for e in payload["evidence"] if e["source_kind"] != "title")
+                return {"claims": [{"text": excerpt["text"], "citation_ids": [excerpt["evidence_id"]]}]}
+            self.assertIn("用了什么方法", payload["question"])
+            return {"verdicts": [{"check_id": 0, "supported":
+                                 payload["checks"][0]["evidence"][0]["source_kind"] == "full_text"}]}
+
+        self.service.complete = complete
+        result = session.request("chat", {**payload, "run_id": run.run_id, "query": "主结果第二篇用了什么方法"})
+        answer = result["answer"]
+        self.service.fetch_content.assert_called_once_with(RECENT)
+        self.assertFalse(answer["extractive"])
+        self.assertEqual({citation["source_url"] for citation in answer["citations"]}, {body.source_url})
+        self.assertEqual({citation["kind"] for citation in answer["citations"]}, {"full_text"})
 
     def test_chat_reads_existing_run_without_changing_order_and_can_filter_in_a_new_run(self):
         session = ResearchSession(self.service)

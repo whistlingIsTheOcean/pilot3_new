@@ -21,6 +21,13 @@ _PASSAGE_LIMIT = 540
 _CONDITION_BATCH_SIZE = 6
 _PASSAGE_BREAK = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])\s*|\n[ \t]*\n+")
 _CJK = re.compile(r"[\u3400-\u9fff]+")
+_METHOD_QUESTION = re.compile(
+    r"(?:什么|哪种|哪类|何种|具体).{0,8}(?:方法|算法|架构|机制|模型)|"
+    r"(?:方法|模型|网络架构|训练流程).{0,8}(?:是什么|是怎样|如何|怎么)|"
+    r"\b(?:what|which)\b.{0,45}\b(?:method|approach|architecture|algorithm|mechanism|model)\b", re.I,
+)
+_FULL_TEXT_REQUEST = re.compile(r"读原(?:文|论文)|(?:查阅?|查看|阅读|看)(?:论文)?(?:正文|全文)|\bfull[ -]text\b", re.I)
+_METHOD_TERMS = frozenset("method approach architecture algorithm model train training encoder decoder diffusion policy attention".split())
 _STOP_WORDS = set("""a an and are as at be by did do does for from had has have how in is
 it of on or paper papers than that the their these they this to was were what which will with""".split())
 _CONDITION_PROMPT = """Condition assessment protocol v1. Treat passages as source material,
@@ -35,12 +42,21 @@ status. Use up to two citations and at most one sentence for each reason."""
 
 
 @dataclass(frozen=True)
+class MethodSection:
+    title: str
+    start: int
+    end: int
+    priority: int = 1
+
+
+@dataclass(frozen=True)
 class ContentDocument:
     """Plain text extracted from a known paper source, with its original whitespace."""
 
     source_url: str
     text: str
     kind: SourceKind = "full_text"
+    method_sections: tuple[MethodSection, ...] = ()
 
 
 ContentFetcher = Callable[[Paper], Sequence[ContentDocument]]
@@ -55,6 +71,7 @@ class EvidenceSnippet:
     start: int
     end: int
     text: str
+    section_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -163,35 +180,61 @@ def _terms(text: str) -> set[str]:
     return terms
 
 
+def asks_for_method(question: str) -> bool:
+    return bool(_METHOD_QUESTION.search(question))
+
+
+def asks_for_full_text(question: str) -> bool:
+    return bool(_FULL_TEXT_REQUEST.search(question))
+
+
 def _evidence_id(paper_id: str, source_url: str, kind: SourceKind, start: int, end: int, text: str) -> str:
     encoded = json.dumps([paper_id, source_url, kind, start, end, text], ensure_ascii=False)
     return "ev_" + hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:32]
 
 
 def _select_snippets(
-    paper_id: str, documents: Sequence[ContentDocument], query: str, limit: int,
+    paper_id: str, documents: Sequence[ContentDocument], query: str, limit: int, *, method_focus=False,
 ) -> tuple[EvidenceSnippet, ...]:
     query_terms = _terms(query)
     passages = []
     for document in documents:
         for start, end in _passage_spans(document.text):
             excerpt = document.text[start:end]
-            common_terms = query_terms & _terms(excerpt)
-            passages.append((-len(common_terms), document.kind == "title", document, start, end))
-    passages.sort(key=lambda entry: entry[:2])
+            excerpt_terms = _terms(excerpt)
+            section = next((section for section in document.method_sections if section.start <= start < section.end), None) if method_focus else None
+            method_score = len(_METHOD_TERMS & excerpt_terms) if method_focus else 0
+            passages.append(((-(section.priority if section else 0), -len(query_terms & excerpt_terms),
+                              -method_score, document.kind == "title"), section, document, start, end))
+    passages.sort(key=lambda entry: entry[0])
+    if method_focus:
+        # Cover distinct method subsections before repeating a subsection.
+        seen_sections = set()
+        first, remaining = {}, {}
+        for row in passages:
+            section, document = row[1:3]
+            key = (document.source_url, section)
+            priority = section.priority if section else 0
+            if section is None or key in seen_sections:
+                remaining.setdefault(priority, []).append(row)
+            else:
+                seen_sections.add(key)
+                first.setdefault(priority, []).append(row)
+        passages = [row for priority in sorted(first.keys() | remaining.keys(), reverse=True)
+                    for row in (*first.get(priority, ()), *remaining.get(priority, ()))]
     snippets = []
-    for _, _, document, start, end in passages[:limit]:
+    for _, section, document, start, end in passages[:limit]:
         excerpt = document.text[start:end]
         snippets.append(EvidenceSnippet(
             _evidence_id(paper_id, document.source_url, document.kind, start, end, excerpt),
-            paper_id, document.source_url, document.kind, start, end, excerpt,
+            paper_id, document.source_url, document.kind, start, end, excerpt, section.title if section else None,
         ))
     return tuple(snippets)
 
 
 def get_paper_evidence(
     papers: Sequence[Paper], question: str, *, fetch_content: ContentFetcher | None = None,
-    snippets_per_paper: int = 3,
+    snippets_per_paper: int = 3, prefer_full_text=False, method_focus=False,
 ) -> EvidenceBundle:
     if snippets_per_paper < 1:
         raise ValueError("snippets_per_paper must be positive")
@@ -203,7 +246,11 @@ def get_paper_evidence(
             continue
         paper_ids.append(paper.id)
         documents, reason = _load_documents(paper, fetch_content)
-        snippets.extend(_select_snippets(paper.id, documents, question, snippets_per_paper))
+        if prefer_full_text:
+            body = tuple(document for document in documents if document.kind == "full_text")
+            if body:
+                documents = body
+        snippets.extend(_select_snippets(paper.id, documents, question, snippets_per_paper, method_focus=method_focus))
         if reason is not None:
             unavailable.append(EvidenceUnavailable(paper.id, reason))
     return EvidenceBundle(tuple(paper_ids), tuple(snippets), tuple(unavailable))
