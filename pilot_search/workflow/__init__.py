@@ -13,9 +13,12 @@ from pilot_search.planning.research import (
     AnchorCandidates, allowed_relations, combine_expansions, compile_plan, link,
     new_refinement_terms, plan_terms, refine,
 )
+from pilot_search.planning.paper_relations import (
+    has_topic_phrase, papers_mentioning_anchor, resolve_paper, same_author_papers, same_work, version_title,
+)
 from pilot_search.query.research import IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, parse
 from pilot_search.ranking import GraphEdge, RankingFocus, WorkingGraph, personalized_pagerank, rank
-from pilot_search.results.constraints import publication_order
+from pilot_search.results.constraints import publication_order, publication_span
 from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
 from pilot_search.transport import DataSourceError
 
@@ -193,14 +196,62 @@ class ResearchService:
             preserve_main=run.acemap_results,
         )
 
+    def paper_relations(self, text, request, displayed, *, parent=None, interests=None):
+        anchor = resolve_paper(self.acemap, self.complete, request, text, displayed)
+        if anchor is None:
+            return None
+        span = publication_span(anchor.publication_date)
+        intent = parse(text).intent
+        earliest = max(filter(None, (span[1] if request.after_anchor and span else None, intent.date_from)), default=None)
+        plan = SearchPlan((anchor.title,), earliest, intent.date_to, (), (), intent.sort)
+        try:
+            seeds = self.graph.link(((anchor, anchor.title),), limit=1) if request.relation else ()
+        except DataSourceError:
+            seeds = ()
+        expansion = Expansion()
+        notices = []
+        if request.after_anchor and not span:
+            notices.append("未能核验指定论文的发表日期，暂不列出受该日期限制的后续论文。")
+        elif earliest and plan.date_to and earliest > plan.date_to:
+            notices.append("指定的日期范围和锚点发表时间没有交集。")
+        elif request.relation:
+            graph_relation = "shared_author_topic" if request.same_topic else request.relation
+            expansion = self.graph.expand(seeds, (graph_relation,), date_range=(earliest, plan.date_to))
+            if request.topic:
+                verified = tuple(paper for paper in expansion.papers if has_topic_phrase(paper, request.topic))
+                verified_ids = {paper.id for paper in verified}
+                expansion = replace(expansion, papers=verified,
+                                    paths=tuple(path for path in expansion.paths if path.candidate_id in verified_ids))
+            if request.relation == "shared_author":
+                author_hits = same_author_papers(self.acemap, anchor, earliest=earliest, latest=plan.date_to,
+                                               same_topic=request.same_topic, topic=request.topic)
+                expansion = combine_expansions(author_hits, expansion)
+            elif request.relation == "cited_by" and request.name and not expansion.papers:
+                mentioned = papers_mentioning_anchor(self.acemap, anchor, request.name, topic=request.topic,
+                                                    earliest=earliest, latest=plan.date_to)
+                expansion = combine_expansions(mentioned, expansion)
+        related = tuple(paper for paper in expansion.papers if not same_work(paper, anchor))
+        # The date floor applies only to related papers. The confirmed target always stays in the main pane.
+        pool = merge_candidates({"semopenalex": related}, expansion.paths, plan, expansion.notices,
+                                version_key=version_title)
+        pool = _with_selected_work(pool, anchor)
+        return self._rank_run(
+            request.topic or anchor.title, plan, AnchorCandidates(seeds), pool, (), (), parent,
+            (*self.setup_notices, *notices), interests,
+            preserve_main=(anchor,), report_empty_paths=bool(request.relation),
+        )
+
     def rerank(self, run, focus, *, plan=None, conditions=(), interests=None):
         plan = plan or run.plan
         papers = {paper.id: paper for paper in run.pool.papers}
         sources = {channel: tuple(papers[paper_id] for paper_id in ids) for channel, ids in run.pool.channels.items()}
         pool = merge_candidates(sources, run.pool.paths, plan, run.pool.notices)
+        selected = sources.get("selected_work", ())
+        if selected and not conditions:
+            pool = _with_selected_work(pool, selected[0])
         return self._rank_run(
             focus, plan, run.anchors, pool, tuple(dict.fromkeys((*run.conditions, *conditions))),
-            run.attempted_terms, run.run_id, (), interests,
+            run.attempted_terms, run.run_id, self.setup_notices, interests,
         )
 
     def answer(self, run, question, paper_ids=()):
@@ -220,7 +271,8 @@ class ResearchService:
             answer = generate(question, evidence, complete=self.complete)
         return answer
 
-    def _rank_run(self, text, plan, anchors, pool, conditions, attempted, parent, notices, interests, *, preserve_main=None):
+    def _rank_run(self, text, plan, anchors, pool, conditions, attempted, parent, notices, interests, *,
+                  preserve_main=None, report_empty_paths=True):
         papers = {paper.id: paper for paper in pool.papers}
         graph, query_seeds, paper_nodes = working_graph(pool, anchors.seeds, self.graph_snapshot)
         words = set(text_words(text))
@@ -229,7 +281,7 @@ class ResearchService:
         channels["title"] = tuple(sorted((key for key in lexical if lexical[key]), key=lexical.get, reverse=True))
         if self.semantic_rank is not None:
             try:
-                channels["text_similarity"] = self.semantic_rank(text, pool.papers)
+                channels.update(self.semantic_rank(text, pool.papers))
             except DataSourceError:
                 notices = (*notices, "文本相似度模型不可用，本轮保留词项与图排序。")
         relevant = frozenset((*channels["title"], *channels.get("text_similarity", ())[:10]))
@@ -260,8 +312,8 @@ class ResearchService:
             paper for paper in ordered
             if paper.id not in main_ids and paper.id in pool.channels.get("semopenalex", ())
         )[:8]
-        if not related:
-            notices = (*notices, "本轮没有符合检索条件、且未在主结果中显示的图谱论文。" if anchors.seeds
+        if not related and report_empty_paths:
+            notices = (*notices, "本轮没有找到符合检索条件的关联论文。" if anchors.seeds or "selected_work" in pool.channels
                        else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
         return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
                               attempted, parent, notices, main=main, related=related, interest_sources=interest_sources)
@@ -273,6 +325,11 @@ class ResearchService:
             uuid4().hex, parent, text, plan, anchors, pool, main, related, ranking, assessments,
             conditions, attempted, tuple(dict.fromkeys((*notices, *plan.notices, *pool.notices))), interest_sources,
         )
+
+
+def _with_selected_work(pool, anchor):
+    return replace(pool, papers=(anchor, *(paper for paper in pool.papers if paper.id != anchor.id)),
+                   channels={**pool.channels, "selected_work": (anchor.id,)})
 
 
 def interest_seeds(interests, papers, paper_nodes, relevant):
@@ -306,6 +363,8 @@ def working_graph(pool, anchors, snapshot=None):
     node_by_paper = {paper.id: snapshot.work_id(paper) if snapshot is not None else paper.id for paper in pool.papers}
     node_by_paper.update({anchor.paper.id: anchor.work_uri for anchor in anchors})
     seeds = {anchor.work_uri: 1 / (index + 1) for index, anchor in enumerate(anchors)}
+    if not seeds:
+        seeds = {node_by_paper[paper_id]: 1.0 for paper_id in pool.channels.get("selected_work", ())}
     edges = set()
 
     def connect(first, second, weight=1.0):
@@ -316,16 +375,17 @@ def working_graph(pool, anchors, snapshot=None):
         for topic in paper.topic_ids:
             connect(node_by_paper[paper.id], topic)
     for path in pool.paths:
+        source = node_by_paper.get(path.anchor_id, path.anchor_id)
         destination = node_by_paper.get(path.candidate_id, path.candidate_id)
         if path.relation == "references":
-            edges.add(GraphEdge(path.anchor_id, destination))
+            edges.add(GraphEdge(source, destination))
         elif path.relation == "cited_by":
-            edges.add(GraphEdge(destination, path.anchor_id))
+            edges.add(GraphEdge(destination, source))
         else:
-            connect(path.anchor_id, path.topic_id)
+            connect(source, path.topic_id)
             connect(path.topic_id, destination)
-            if path.relation == "shared_author_topic":
-                connect(path.anchor_id, path.via, 0.6)
+            if path.relation in ("shared_author", "shared_author_topic"):
+                connect(source, path.via, 0.6)
                 connect(path.via, destination, 0.6)
     nodes = tuple(sorted(set(node_by_paper.values()) | seeds.keys()))
     if snapshot is not None:

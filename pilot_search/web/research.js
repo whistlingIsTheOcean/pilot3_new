@@ -90,11 +90,14 @@ function renderPaper(paper, run) {
     metadata.push("兴趣 PPR 提升");
   }
   if (metadata.length) item.append(element("p", metadata.join(" · "), "meta"));
-  const labels = {shared_author_topic: "同作者且同主题", shared_topic: "共享主题",
-    references: "锚点论文的参考文献", cited_by: "引用锚点论文"};
+  const labels = {shared_author_topic: "同作者且同主题", shared_author: "共享作者", shared_topic: "共享主题",
+    references: "锚点论文的参考文献", cited_by: "引用锚点论文", mentions_work: "标题或摘要提及锚点 · 引用未核实"};
   for (const path of run.pool.paths.filter((path) => path.candidate_id === paper.id).slice(0, 3)) {
-    const evidence = element("p", [path.evidence_id, labels[path.relation], path.label].filter(Boolean).join(" · "), "meta");
-    evidence.append(" · ", linkedText(path.anchor_id, "锚点论文"));
+    const author = path.relation.startsWith("shared_author") ? path.label || path.via : path.label;
+    const evidence = element("p", [path.evidence_id, path.source, labels[path.relation], author, path.topic_phrase || path.topic_id]
+      .filter(Boolean).join(" · "), "meta");
+    const anchor = run.pool.papers.find(paper => paper.id === path.anchor_id);
+    evidence.append(" · ", linkedText(anchor?.url || path.anchor_id, "锚点论文"));
     item.append(evidence);
   }
   return item;
@@ -105,6 +108,7 @@ function renderRun(run) {
   document.querySelector("#primary").replaceChildren(...run.acemap_results.map((paper) => renderPaper(paper, run)));
   document.querySelector("#related").replaceChildren(...run.multi_hop_results.map((paper) => renderPaper(paper, run)));
   const plan = document.querySelector("#plan");
+  const activeRanks = new Set(run.ranking.flatMap(entry => Object.keys(entry.channel_ranks)));
   const methods = document.querySelector("#method-evidence");
   methods.hidden = !run.plan.method_paths.length;
   methods.querySelector("ul").replaceChildren(...run.plan.method_paths.map(path => {
@@ -117,6 +121,11 @@ function renderRun(run) {
     run.plan.queries.filter(Boolean).join(" / "),
     run.plan.date_from || run.plan.date_to ? [run.plan.date_from || "不限", run.plan.date_to || "不限"].join(" 至 ") : null,
     "在线锚点查询 " + run.attempted_terms.filter(Boolean).join(" / "),
+    run.ranking.length ? [
+      activeRanks.has("text_similarity") ? "BGE 向量" : null,
+      activeRanks.has("query_ppr") ? "图谱 PPR" : null,
+      activeRanks.has("cross_encoder") ? "交叉编码器精排已执行" : "交叉编码器精排未执行",
+    ].filter(Boolean).join(" / ") : null,
     ...run.interest_sources,
   ].filter(Boolean).join(" · ");
   status.textContent = run.notices.join(" ") ||
@@ -178,7 +187,8 @@ async function execute(action, options) {
     const result = await request(action, options);
     if (result.run) renderRun(result.run);
     else status.textContent = "";
-    if (result.reply) addMessage(result.reply, "assistant");
+    if (result.reply && action === "chat") addMessage(result.reply, "assistant");
+    if (result.reply && action === "search" && !result.run) status.textContent = result.reply;
     if (result.answer) addMessage(result.answer.text, "assistant", result.answer.citations);
   } catch (error) {
     status.textContent = error.message;

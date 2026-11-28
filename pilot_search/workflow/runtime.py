@@ -73,7 +73,7 @@ class TextRanking:
 
     def __call__(self, query, papers):
         if not papers:
-            return ()
+            return {}
         try:
             vectors = encode(("Represent this sentence for searching relevant passages: " + query, *(
                 paper.title + "\n" + (paper.abstract or "") for paper in papers
@@ -82,15 +82,17 @@ class TextRanking:
         except ModelUnavailable as error:
             raise DataSourceError("本地文本模型未就绪") from error
         ids = tuple(paper.id for _, paper in sorted(zip(scores, papers), key=lambda pair: pair[0], reverse=True))
+        channels = {"text_similarity": ids}
         if self.reranker is None:
-            return ids
+            return channels
         by_id = {paper.id: paper for paper in papers}
         head = ids[:24]
         try:
             scores = self.reranker.score(query, tuple(by_id[paper_id] for paper_id in head))
         except ModelUnavailable:
-            return ids
-        return tuple(sorted(head, key=scores.__getitem__, reverse=True)) + ids[24:]
+            return channels
+        channels["cross_encoder"] = tuple(sorted(head, key=scores.__getitem__, reverse=True))
+        return channels
 
 
 def create_research_session():

@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from pilot_search.identity import doi_url, normalize_doi
 from pilot_search.models import Candidate, GraphResult, Paper, PathEvidence
+from pilot_search.results.constraints import publication_span
 from pilot_search.transport import DataSourceError, get_json
 
 
@@ -79,7 +80,7 @@ class SemOpenAlexClient:
                 matches[doi].add(row["work"])
         return {doi: next(iter(works)) for doi, works in matches.items() if len(works) == 1}
 
-    def _neighbors(self, anchor_id, anchor, excluded):
+    def _neighbors(self, anchor_id, anchor, excluded, *, date_range=(None, None)):
         excluded_iris = ", ".join(f"<{work}>" for work in excluded)
         path = f"""
             <{anchor_id}> soa:hasAuthorship/soa:hasAuthor ?author ;
@@ -88,11 +89,12 @@ class SemOpenAlexClient:
                 soa:hasTopic ?topic .
         """
         rows = self._select(
-            f"""SELECT DISTINCT ?work ?title ?doi ?date ?author ?authorName ?topic WHERE {{
+            f"""SELECT DISTINCT ?work ?title ?doi ?date ?abstract ?author ?authorName ?topic WHERE {{
                 {{
                     SELECT ?work WHERE {{
                         {path}
                         FILTER (?work NOT IN ({excluded_iris}))
+                        {publication_filter(date_range)}
                     }}
                     GROUP BY ?work
                     ORDER BY DESC(COUNT(DISTINCT ?topic)) DESC(COUNT(DISTINCT ?author)) ?work
@@ -102,6 +104,7 @@ class SemOpenAlexClient:
                 ?work dcterms:title ?title .
                 OPTIONAL {{ ?work datacite:doi ?doi . }}
                 OPTIONAL {{ ?work prism:publicationDate ?date . }}
+                OPTIONAL {{ ?work dcterms:abstract ?abstract . }}
                 OPTIONAL {{ ?author foaf:name ?authorName . }}
             }}
             ORDER BY ?work ?author ?topic ?title ?doi ?date ?authorName
@@ -119,6 +122,7 @@ class SemOpenAlexClient:
                 title=row["title"],
                 doi=doi,
                 publication_date=row.get("date"),
+                abstract=row.get("abstract"),
                 url=doi_url(doi) if doi else work,
             ))
             author_name = row.get("authorName") or row["author"].rsplit("/", 1)[-1]
@@ -156,3 +160,17 @@ class SemOpenAlexClient:
         except (AttributeError, KeyError, TypeError) as error:
             raise DataSourceError("SemOpenAlex 返回了无法识别的查询结果") from error
         return rows
+
+
+def publication_filter(date_range):
+    lower, upper = date_range
+    comparisons = []
+    for boundary, operator in ((lower, ">="), (upper, "<=")):
+        if boundary is not None:
+            span = publication_span(boundary)
+            if span is None or span != (boundary, boundary):
+                raise ValueError("图谱查询需要 ISO 日期边界")
+            comparisons.append(f"SUBSTR(STR(?candidateDate), 1, 10) {operator} {json.dumps(boundary)}")
+    if not comparisons:
+        return ""
+    return "?work prism:publicationDate ?candidateDate . FILTER (" + " && ".join(comparisons) + ")"

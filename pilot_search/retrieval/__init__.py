@@ -61,8 +61,8 @@ def retrieve(acemap, plan, expansion, *, local_index=None, online_limit=24, max_
     return merge_candidates(sources, expansion.paths, plan, notices)
 
 
-def merge_candidates(sources, paths, plan, notices=()):
-    papers, channels, unique_keys, sources_by_id = {}, {}, {}, {}
+def merge_candidates(sources, paths, plan, notices=(), *, version_key=None):
+    papers, channels, unique_keys, sources_by_id, versions = {}, {}, {}, {}, {}
     unverifiable = set()
     for source, batch in sources.items():
         channel_ids = []
@@ -75,7 +75,10 @@ def merge_candidates(sources, paths, plan, notices=()):
                 continue
             doi = normalize_doi(paper.doi)
             key = ("doi", doi) if doi else ("id", paper.id)
-            stable_id = unique_keys.setdefault(key, paper.id)
+            version = version_key(paper) if version_key else None
+            stable_id = unique_keys.setdefault(key, versions.get(version, paper.id))
+            if version is not None:
+                versions.setdefault(version, stable_id)
             papers.setdefault(stable_id, paper)
             sources_by_id[paper.id] = stable_id
             channel_ids.append(stable_id)

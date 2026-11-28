@@ -5,13 +5,14 @@ from uuid import uuid4
 
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi
+from pilot_search.planning.paper_relations import paper_identifier, relation_request
 from pilot_search.query.research import LATER_WORKS, optional_text, parse, text_list
 from pilot_search.transport import DataSourceError
 
 
 CHAT_PROMPT = """Acemap paper assistant routing v1. Return action from search, expand, rerank, answer,
 chat and preference. Return query (self-contained literature query or reranking focus), positions
-(one-based paper ordinals in the displayed results, empty if unspecified), relations (shared_author_topic,
+(one-based paper ordinals in the displayed results, empty if unspecified), relations (shared_author_topic, shared_author,
 shared_topic, references, cited_by), scope ("fixed" for references to previously displayed papers and
 "filtered_top" when a requested count follows a new filter), count (positive number or null),
 reply (for chat only), and answer_requested (true if explicitly asked for synthesis or comparison).
@@ -55,6 +56,15 @@ class ResearchSession:
                 query = optional_text(payload.get("query"), length=2500)
                 if not query:
                     raise ValueError("请输入查询或问题。")
+                relation = relation_request(query)
+                pending = state.pop("pending_paper", None)
+                identifier = paper_identifier(query) if pending else None
+                if identifier:
+                    previous_query, previous = pending
+                    relation = replace(previous, name=identifier, position=None)
+                    query = f"{previous_query}\n指定论文：{query}"
+                if relation:
+                    return self._paper_relations(user_id, session_id, state, run, query, relation, payload)
                 if action == "search":
                     found = self._search(query, run, state, payload, user_id, session_id)
                     return {"run": asdict(found)}
@@ -84,6 +94,53 @@ class ResearchSession:
                 found = replace(found, notices=(*found.notices, "长期记忆未能保存这一轮搜索。"))
                 state["runs"][found.run_id] = found
         return found
+
+    def _paper_relations(self, user_id, session_id, state, run, query, relation, payload):
+        displayed = run.acemap_results + run.multi_hop_results if run else ()
+        if relation.summarize and not relation.relation and relation.position and relation.position <= len(displayed):
+            answer = self.service.answer(run, query, (displayed[relation.position - 1].id,))
+            state["history"].append({"query": query, "reply": answer.text, "run_id": run.run_id})
+            return {"answer": asdict(answer), "answer_run_id": run.run_id}
+        found = self.service.paper_relations(
+            query, relation, displayed, parent=run.run_id if run else None,
+            interests=self._interests(user_id, query, payload),
+        )
+        if found is None:
+            label = relation.name or f"第 {relation.position} 篇"
+            if relation.name:
+                state["pending_paper"] = (query, relation)
+            text = f"未能唯一确认《{label}》对应的论文。请回复《完整标题》、DOI 或从当前列表指定一篇。"
+            state["history"].append({"query": query, "reply": text, "run_id": run.run_id if run else None})
+            return {"reply": text}
+        anchor = found.acemap_results[0]
+        relation_label = {"shared_author": "共享作者的论文", "cited_by": "可核验的引用论文"}.get(relation.relation)
+        if relation.same_topic:
+            relation_label = f"共享作者且符合 {relation.topic} 主题的论文" if relation.topic else "共享作者且同主题的论文"
+        elif relation_label and relation.topic:
+            relation_label += f"，限定 {relation.topic} 主题"
+        text = f"已定位《{anchor.title}》。"
+        if relation_label:
+            related_ids = {paper.id for paper in found.multi_hop_results}
+            cited_ids = {path.candidate_id for path in found.pool.paths if path.relation == "cited_by"}
+            mention_ids = {path.candidate_id for path in found.pool.paths if path.relation == "mentions_work"}
+            count = len(related_ids & cited_ids) if relation.relation == "cited_by" else len(related_ids)
+            text += f" 多跳栏列出 {count} 篇{relation_label}。"
+            mentions = len((related_ids & mention_ids) - cited_ids)
+            if mentions:
+                text += f" 另有 {mentions} 篇在标题或摘要提及锚点，引用关系未核实。"
+        if found.plan.date_from or found.plan.date_to:
+            text += f" 多跳日期范围为 {found.plan.date_from or '不限'} 至 {found.plan.date_to or '不限'}。"
+        try:
+            self._record(user_id, session_id, "search", value=query, source_ids=(found.run_id,))
+        except DataSourceError:
+            found = replace(found, notices=(*found.notices, "长期记忆未能保存这一轮搜索。"))
+        state["runs"][found.run_id] = found
+        state["history"].append({"query": query, "reply": text, "run_id": found.run_id})
+        result = {"reply": text, "run": asdict(found)}
+        if relation.summarize:
+            answer = self.service.answer(found, "这篇论文讲了什么？请说明它自己的主要方法或结论。", (anchor.id,))
+            result.update(answer=asdict(answer), answer_run_id=found.run_id)
+        return result
 
     def _chat(self, user_id, session_id, state, run, query, payload):
         displayed = run.acemap_results + run.multi_hop_results if run else ()

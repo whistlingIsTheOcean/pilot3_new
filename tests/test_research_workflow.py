@@ -24,7 +24,7 @@ RECENT = Paper("b", "Multivariate Transformer forecasting", publication_date="20
 GRAPH_PAPER = Paper("https://semopenalex.org/work/W30", "Transformer reference",
                     publication_date="2024-06-01")
 PATH = GraphPath("https://semopenalex.org/work/W20", GRAPH_PAPER.id, "references")
-OPENVLA = Paper("openvla", "OpenVLA: An Open-Source Vision-Language-Action Model")
+OPENVLA = Paper("openvla", "OpenVLA: An Open-Source Vision-Language-Action Model", publication_date="2024-06-13")
 
 
 class FakeAcemap:
@@ -46,11 +46,13 @@ class FakeGraph:
         uri = "https://semopenalex.org/work/W20" if paper == RECENT else "https://semopenalex.org/work/W10"
         return (Anchor(paper, uri, query, 1),)
 
-    def expand(self, anchors, relations):
+    def expand(self, anchors, relations, **filters):
         if not anchors:
             return Expansion()
         if "cited_by" in relations:
-            return Expansion((GRAPH_PAPER,), (replace(PATH, anchor_id=anchors[0].work_uri,
+            paper = replace(GRAPH_PAPER, title="VLA model citing OpenVLA",
+                            publication_date="2024-07-01") if anchors[0].paper == OPENVLA else GRAPH_PAPER
+            return Expansion((paper,), (replace(PATH, anchor_id=anchors[0].work_uri,
                                                        relation="cited_by", evidence_id=""),))
         return Expansion((GRAPH_PAPER,), (PATH,)) if "references" in relations else Expansion()
 
@@ -193,7 +195,7 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertNotIn("answer", refreshed)
         payload.update(query="OpenVLA的后续工作的VLA有哪些", run_id=refreshed["run"]["run_id"])
         later = session.request("chat", payload)
-        self.assertEqual(later["run"]["plan"]["queries"][0], "OpenVLA")
+        self.assertEqual(later["run"]["acemap_results"][0]["title"], OPENVLA.title)
         self.assertIn("cited_by", {path["relation"] for path in later["run"]["pool"]["paths"]})
         self.assertNotIn("answer", later)
 
