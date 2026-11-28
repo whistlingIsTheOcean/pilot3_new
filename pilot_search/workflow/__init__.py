@@ -1,0 +1,305 @@
+from dataclasses import dataclass, replace
+from typing import TypedDict
+from uuid import uuid4
+
+from pilot_search.acemap import AcemapClient
+from pilot_search.answer import generate
+from pilot_search.evidence import check_conditions, get_paper_evidence
+from pilot_search.graph.expansion import Anchor, Expansion, ResearchGraph
+from pilot_search.identity import normalize_doi, text_words
+from pilot_search.models import SearchPlan
+from pilot_search.query.experiments import ModelUnavailable
+from pilot_search.planning.research import (
+    AnchorCandidates, allowed_relations, combine_expansions, compile_plan, link,
+    new_refinement_terms, plan_terms, refine,
+)
+from pilot_search.query.research import IntentDraft, parse
+from pilot_search.ranking import GraphEdge, RankingFocus, WorkingGraph, personalized_pagerank, rank
+from pilot_search.results.constraints import publication_order
+from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
+from pilot_search.transport import DataSourceError
+
+
+class DiscoveryState(TypedDict, total=False):
+    draft: IntentDraft
+    terms: tuple[str, ...]
+    attempted: tuple[str, ...]
+    anchors: AnchorCandidates
+    evidence: Expansion
+    new_anchors: tuple[Anchor, ...]
+    decision: dict
+    round: int
+
+
+@dataclass(frozen=True)
+class SearchRun:
+    run_id: str
+    parent_run_id: str | None
+    query: str
+    plan: SearchPlan
+    anchors: AnchorCandidates
+    pool: CandidatePool
+    acemap_results: tuple
+    multi_hop_results: tuple
+    ranking: tuple
+    assessments: tuple
+    conditions: tuple[str, ...]
+    attempted_terms: tuple[str, ...]
+    notices: tuple[str, ...] = ()
+    interest_sources: tuple[str, ...] = ()
+
+
+class ResearchService:
+    def __init__(
+        self, *, acemap=None, graph=None, complete=None, local_index=None, semantic_rank=None,
+        embedding_index=None, graph_snapshot=None, fetch_content=None, setup_notices=(),
+    ):
+        self.acemap = acemap or AcemapClient()
+        self.graph = graph or ResearchGraph()
+        self.complete = complete
+        self.local_index = local_index
+        self.semantic_rank = semantic_rank
+        self.embedding_index = embedding_index
+        self.graph_snapshot = graph_snapshot
+        self.fetch_content = fetch_content
+        self.setup_notices = setup_notices
+        self.discover = self._discovery_graph()
+
+    def _discovery_graph(self):
+        from langgraph.graph import END, START, StateGraph
+
+        workflow = StateGraph(DiscoveryState)
+        workflow.add_node("link", self._link)
+        workflow.add_node("expand", self._discover_paths)
+        workflow.add_node("review", self._review)
+        workflow.add_edge(START, "link")
+        workflow.add_edge("link", "expand")
+        workflow.add_edge("expand", "review")
+        workflow.add_conditional_edges("review", lambda state: "link" if state["terms"] else END,
+                                       {"link": "link", END: END})
+        return workflow.compile()
+
+    def _link(self, state: DiscoveryState):
+        found = link(state["draft"], state["terms"], self.acemap, self.graph, local_index=self.local_index)
+        previous = state.get("anchors", AnchorCandidates())
+        combined = {anchor.work_uri: anchor for anchor in previous.seeds}
+        for anchor in found.seeds:
+            combined.setdefault(anchor.work_uri, anchor)
+        return {
+            "anchors": AnchorCandidates(
+                tuple(combined.values()), tuple(dict.fromkeys(previous.method_paths + found.method_paths)),
+                tuple(dict.fromkeys(previous.notices + found.notices)),
+            ),
+            "attempted": tuple(dict.fromkeys(state.get("attempted", ()) + state["terms"])),
+            "round": state.get("round", 0) + 1,
+            "new_anchors": tuple(
+                anchor for anchor in found.seeds if anchor.work_uri not in {prior.work_uri for prior in previous.seeds}
+            ),
+        }
+
+    def _discover_paths(self, state: DiscoveryState):
+        expansion = self.graph.expand(state["new_anchors"], ("shared_author_topic",))
+        if self.embedding_index is not None:
+            try:
+                vectors = self.embedding_index.neighbors((anchor.work_uri for anchor in state["new_anchors"]), 8)
+                structural = self.graph.structural_candidates(tuple(work for work, _ in vectors))
+                expansion = replace(expansion, structural_papers=structural)
+            except DataSourceError:
+                expansion = replace(expansion, notices=(*expansion.notices, "图向量近邻暂时无法核验。"))
+        combined = combine_expansions(state.get("evidence", Expansion()), expansion)
+        pool = CandidatePool(combined.papers, {}, combined.paths)
+        graph, seeds, _ = working_graph(pool, state["anchors"].seeds, self.graph_snapshot)
+        scores = personalized_pagerank(graph, seeds)
+        return {"evidence": replace(
+            combined,
+            papers=tuple(sorted(combined.papers, key=lambda paper: scores.get(paper.id, 0), reverse=True)),
+            paths=tuple(sorted(combined.paths, key=lambda path: scores.get(path.candidate_id, 0), reverse=True)),
+        )}
+
+    def _review(self, state: DiscoveryState):
+        can_refine = state["round"] == 1
+        decision = refine(
+            state["draft"], state["anchors"], state["evidence"], state["attempted"],
+            self.complete, can_refine=can_refine,
+        )
+        terms = new_refinement_terms(decision, state["draft"], state["attempted"]) if can_refine else ()
+        return {"terms": terms, "decision": decision}
+
+    def search(self, text, *, context=None, author_choices=None, parent=None, interests=None):
+        draft = parse(text, self.complete, context=context)
+        discovered = self.discover.invoke({"draft": draft, "terms": plan_terms(draft)})
+        anchors = discovered["anchors"]
+        plan = compile_plan(draft, anchors, discovered["decision"], self.acemap, author_choices or {})
+        if plan.author_selections:
+            return self._snapshot(
+                text, plan, anchors, CandidatePool((), {}), (), (), draft.conditions,
+                discovered["attempted"], parent, draft.notices + anchors.notices,
+            )
+        relations = allowed_relations(discovered["decision"])
+        remaining_relations = tuple(relation for relation in relations if relation != "shared_author_topic")
+        expansion = combine_expansions(
+            discovered["evidence"], self.graph.expand(anchors.seeds[:3], remaining_relations),
+        )
+        pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index)
+        if self.local_index is not None:
+            try:
+                self.local_index.remember(tuple(paper for paper in pool.papers if paper.abstract))
+            except ModelUnavailable:
+                draft = IntentDraft(draft.intent, draft.alternatives, draft.conditions,
+                                    (*draft.notices, "本轮未能更新本地语义索引。"))
+        return self._rank_run(
+            text, plan, anchors, pool, draft.conditions, discovered["attempted"], parent,
+            self.setup_notices + draft.notices + anchors.notices, interests,
+        )
+
+    def expand(self, run, paper_ids, relations, *, interests=None):
+        papers = {paper.id: paper for paper in run.pool.papers}
+        if not paper_ids or any(paper_id not in papers for paper_id in paper_ids):
+            raise ValueError("请选择当前结果中的论文作为锚点。")
+        seeds = self.graph.link(tuple((papers[paper_id], run.query) for paper_id in paper_ids), limit=4)
+        expansion = self.graph.expand(seeds, allowed_relations({}, selected=relations))
+        sources = {channel: tuple(papers[paper_id] for paper_id in ids) for channel, ids in run.pool.channels.items()}
+        sources["semopenalex"] += expansion.papers
+        pool = merge_candidates(sources, run.pool.paths + expansion.paths, run.plan, expansion.notices)
+        anchors = AnchorCandidates(run.anchors.seeds + seeds, run.anchors.method_paths, run.anchors.notices)
+        return self._rank_run(
+            run.query, run.plan, anchors, pool, run.conditions, run.attempted_terms, run.run_id, (), interests,
+            preserve_main=run.acemap_results,
+        )
+
+    def rerank(self, run, focus, *, plan=None, conditions=(), interests=None):
+        plan = plan or run.plan
+        papers = {paper.id: paper for paper in run.pool.papers}
+        sources = {channel: tuple(papers[paper_id] for paper_id in ids) for channel, ids in run.pool.channels.items()}
+        pool = merge_candidates(sources, run.pool.paths, plan, run.pool.notices)
+        return self._rank_run(
+            focus, plan, run.anchors, pool, tuple(dict.fromkeys((*run.conditions, *conditions))),
+            run.attempted_terms, run.run_id, (), interests,
+        )
+
+    def answer(self, run, question, paper_ids=()):
+        papers = {paper.id: paper for paper in run.pool.papers}
+        if paper_ids and any(paper_id not in papers for paper_id in paper_ids):
+            raise ValueError("回答范围必须属于当前结果快照。")
+        selected = tuple(papers[paper_id] for paper_id in paper_ids) if paper_ids else run.acemap_results + run.multi_hop_results
+        evidence = get_paper_evidence(selected[:5], question)
+        answer = generate(question, evidence, complete=self.complete)
+        if answer.refinement and self.fetch_content is not None:
+            requested = set(answer.refinement.paper_ids)
+            related = tuple(paper for paper in selected if not requested or paper.id in requested)[:3]
+            evidence = get_paper_evidence(
+                selected[:5], answer.refinement.query,
+                fetch_content=lambda paper: self.fetch_content(paper) if paper in related else (),
+            )
+            answer = generate(question, evidence, complete=self.complete)
+        return answer
+
+    def _rank_run(self, text, plan, anchors, pool, conditions, attempted, parent, notices, interests, *, preserve_main=None):
+        papers = {paper.id: paper for paper in pool.papers}
+        graph, query_seeds, paper_nodes = working_graph(pool, anchors.seeds, self.graph_snapshot)
+        words = set(text_words(text))
+        lexical = {paper.id: len(words.intersection(text_words(paper.title))) for paper in pool.papers}
+        channels = {name: ids for name, ids in pool.channels.items() if name != "semopenalex"}
+        channels["title"] = tuple(sorted((key for key in lexical if lexical[key]), key=lexical.get, reverse=True))
+        if self.semantic_rank is not None:
+            try:
+                channels["text_similarity"] = self.semantic_rank(text, pool.papers)
+            except DataSourceError:
+                notices = (*notices, "文本相似度模型不可用，本轮保留词项与图排序。")
+        relevant = frozenset((*channels["title"], *channels.get("text_similarity", ())[:10]))
+        interest_nodes, interest_sources = interest_seeds(interests, papers, paper_nodes, relevant)
+        scores = rank(
+            tuple(papers), RankingFocus(query_seeds, channels, paper_nodes, relevant), graph,
+            interest_nodes, embedding_index=self.embedding_index,
+        )
+        ordered = [papers[paper_id] for paper_id in scores.candidate_ids]
+        if plan.sort == "latest":
+            ordered.sort(key=publication_order, reverse=True)
+        assessments = check_conditions(
+            ordered[:16], conditions, complete=self.complete, fetch_content=self.fetch_content,
+        ) if conditions else ()
+        if conditions:
+            satisfied = {paper.id for paper in ordered if all(
+                any(assessment.paper_id == paper.id and assessment.condition == condition
+                    and assessment.status == "satisfied" for assessment in assessments)
+                for condition in conditions
+            )}
+            ordered = [paper for paper in ordered if paper.id in satisfied]
+        primary_ids = set().union(*(set(ids) for name, ids in pool.channels.items() if name != "semopenalex"))
+        main = tuple(paper for paper in ordered if paper.id in primary_ids)[:10]
+        if preserve_main is not None:
+            main = tuple(paper for paper in preserve_main if paper.id in {item.id for item in main})
+        related = tuple(
+            paper for paper in ordered
+            if paper.id not in primary_ids and paper.id in pool.channels.get("semopenalex", ())
+        )[:8]
+        return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
+                              attempted, parent, notices, main=main, related=related, interest_sources=interest_sources)
+
+    @staticmethod
+    def _snapshot(text, plan, anchors, pool, ranking, assessments, conditions, attempted,
+                  parent, notices, *, main=(), related=(), interest_sources=()):
+        return SearchRun(
+            uuid4().hex, parent, text, plan, anchors, pool, main, related, ranking, assessments,
+            conditions, attempted, tuple(dict.fromkeys((*notices, *plan.notices, *pool.notices))), interest_sources,
+        )
+
+
+def interest_seeds(interests, papers, paper_nodes, relevant):
+    seeds = {}
+    reasons = []
+    doi_papers = {f"doi:{doi}": paper for paper in papers.values() if (doi := normalize_doi(paper.doi))}
+    for interest_id, weight in (getattr(interests, "seeds", interests) or {}).items():
+        paper = papers.get(interest_id) or doi_papers.get(interest_id)
+        node = paper_nodes.get(paper.id if paper else interest_id, interest_id)
+        seeds[node] = seeds.get(node, 0.0) + weight
+        if paper:
+            reasons.append(f"已收藏《{paper.title}》")
+    for preference in getattr(interests, "preferences", ()):
+        keywords = set(text_words(preference.value or "")) - {"the", "with", "for", "papers", "models"}
+        if not keywords:
+            continue
+        scores = {
+            paper.id: len(keywords.intersection(text_words(paper.title + " " + (paper.abstract or ""))))
+            for paper in papers.values() if paper.id in relevant
+        }
+        matches = [paper_id for paper_id, score in sorted(scores.items(), key=lambda item: -item[1]) if score]
+        for paper_id in matches[:3]:
+            node = paper_nodes[paper_id]
+            seeds[node] = seeds.get(node, 0.0) + 0.5
+        if matches:
+            reasons.append(f"偏好「{preference.value}」匹配 {min(3, len(matches))} 篇相关候选")
+    return seeds, tuple(dict.fromkeys(reasons))
+
+
+def working_graph(pool, anchors, snapshot=None):
+    node_by_paper = {paper.id: snapshot.work_id(paper) if snapshot is not None else paper.id for paper in pool.papers}
+    node_by_paper.update({anchor.paper.id: anchor.work_uri for anchor in anchors})
+    seeds = {anchor.work_uri: 1 / (index + 1) for index, anchor in enumerate(anchors)}
+    edges = set()
+
+    def connect(first, second, weight=1.0):
+        if first and second and first != second:
+            edges.update((GraphEdge(first, second, weight), GraphEdge(second, first, weight)))
+
+    for paper in pool.papers:
+        for topic in paper.topic_ids:
+            connect(node_by_paper[paper.id], topic)
+    for path in pool.paths:
+        destination = node_by_paper.get(path.candidate_id, path.candidate_id)
+        if path.relation == "references":
+            edges.add(GraphEdge(path.anchor_id, destination))
+        else:
+            connect(path.anchor_id, path.topic_id)
+            connect(path.topic_id, destination)
+            if path.relation == "shared_author_topic":
+                connect(path.anchor_id, path.via, 0.6)
+                connect(path.via, destination, 0.6)
+    nodes = tuple(sorted(set(node_by_paper.values()) | seeds.keys()))
+    if snapshot is not None:
+        edges.update(snapshot.edges_for(nodes))
+    graph = WorkingGraph(
+        tuple(sorted(edges, key=lambda edge: (edge.source, edge.target, edge.weight))),
+        nodes, snapshot.version if snapshot is not None else None,
+    )
+    return graph, seeds, node_by_paper

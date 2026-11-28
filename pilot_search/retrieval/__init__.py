@@ -1,0 +1,97 @@
+from dataclasses import dataclass, replace
+from datetime import date
+
+from pilot_search.identity import normalize_doi
+from pilot_search.models import Paper
+from pilot_search.query.experiments import ModelUnavailable
+from pilot_search.results.constraints import author_status, date_status
+from pilot_search.transport import DataSourceError
+
+
+@dataclass(frozen=True)
+class CandidatePool:
+    papers: tuple[Paper, ...]
+    channels: dict[str, tuple[str, ...]]
+    paths: tuple = ()
+    notices: tuple[str, ...] = ()
+
+
+def acemap_filters(plan):
+    filters = {}
+    if plan.date_from or plan.date_to:
+        filters["years"] = (
+            int(plan.date_from[:4]) if plan.date_from else 1,
+            int(plan.date_to[:4]) if plan.date_to else max(date.today().year + 1, int(plan.date_from[:4])),
+        )
+    if plan.include_ids:
+        filters["author_ids"] = plan.include_ids
+    if plan.sort == "latest":
+        filters["latest"] = True
+    return filters
+
+
+def retrieve(acemap, plan, expansion, *, local_index=None, online_limit=24, max_pages=3):
+    online_runs, notices = {}, list(expansion.notices)
+    filters = acemap_filters(plan)
+    for terms in plan.queries:
+        try:
+            papers = []
+            for page in range(1, max_pages + 1):
+                page_papers = acemap.search(terms, online_limit, page=page, **filters)
+                papers.extend(page_papers)
+                known = {paper.id for paper in papers if date_status(paper, plan) and author_status(paper, plan)}
+                if len(known) >= online_limit or len(page_papers) < online_limit:
+                    break
+            online_runs[f"acemap:{terms}"] = tuple(papers)
+        except DataSourceError:
+            notices.append(f"Acemap 的「{terms}」检索未能完成。")
+    sources = {**online_runs, "semopenalex": expansion.papers, "structure": expansion.structural_papers}
+    if local_index is not None:
+        local = {}
+        for terms in plan.queries:
+            if terms:
+                try:
+                    results = local_index.search(terms, online_limit)
+                except ModelUnavailable:
+                    notices.append("本地语义索引暂不可用。")
+                    break
+                for paper in results:
+                    local.setdefault(paper.id, paper)
+        sources["local_vector"] = tuple(local.values())
+    return merge_candidates(sources, expansion.paths, plan, notices)
+
+
+def merge_candidates(sources, paths, plan, notices=()):
+    papers, channels, unique_keys, sources_by_id = {}, {}, {}, {}
+    unverifiable = set()
+    for source, batch in sources.items():
+        channel_ids = []
+        for paper in batch:
+            statuses = (date_status(paper, plan), author_status(paper, plan))
+            if False in statuses:
+                continue
+            if None in statuses:
+                unverifiable.add(paper.id)
+                continue
+            doi = normalize_doi(paper.doi)
+            key = ("doi", doi) if doi else ("id", paper.id)
+            stable_id = unique_keys.setdefault(key, paper.id)
+            papers.setdefault(stable_id, paper)
+            sources_by_id[paper.id] = stable_id
+            channel_ids.append(stable_id)
+        channels[source] = tuple(dict.fromkeys(channel_ids))
+    # A graph-only representation can lack metadata even when its Acemap DOI match is verified.
+    for graph_paper in sources.get("semopenalex", ()):
+        doi = normalize_doi(graph_paper.doi)
+        matched = unique_keys.get(("doi", doi)) if doi else None
+        if matched:
+            sources_by_id.setdefault(graph_paper.id, matched)
+            channels["semopenalex"] = tuple(dict.fromkeys((*channels["semopenalex"], matched)))
+            unverifiable.discard(graph_paper.id)
+    linked_paths = tuple(dict.fromkeys(
+        replace(path, candidate_id=sources_by_id[path.candidate_id])
+        for path in paths if path.candidate_id in sources_by_id
+    ))
+    if unverifiable:
+        notices = (*notices, f"{len(unverifiable)} 篇候选缺少可核验的日期或作者信息。")
+    return CandidatePool(tuple(papers.values()), channels, linked_paths, tuple(dict.fromkeys(notices)))

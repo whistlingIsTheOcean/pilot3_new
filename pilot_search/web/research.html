@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acemap 论文助手</title>
+  <link rel="stylesheet" href="/research.css">
+  <script src="/research.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <strong>Acemap 论文助手</strong>
+    <a href="/">先导版</a>
+  </header>
+  <main>
+    <section class="search-panel" aria-labelledby="search-title">
+      <h1 id="search-title">论文检索</h1>
+      <form id="search-form" class="query-form">
+        <label for="query" class="sr-only">搜索论文</label>
+        <input id="query" placeholder="Transformer 时序预测，2024 年以后" maxlength="2500" required>
+        <button type="submit">搜索</button>
+      </form>
+      <label class="interest-toggle"><input id="personalized" type="checkbox"> 使用我的兴趣</label>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="author-choices" aria-live="polite"></section>
+      <details id="plan" hidden><summary>检索词、约束与来源</summary><p></p></details>
+      <section class="results">
+        <h2>主结果</h2>
+        <ol id="primary"></ol>
+      </section>
+      <section class="results">
+        <h2>图谱多跳</h2>
+        <ol id="related"></ol>
+      </section>
+    </section>
+    <aside aria-labelledby="chat-title">
+      <div class="chat-heading"><h2 id="chat-title">论文助手</h2><button type="button" id="new-chat" class="secondary">新对话</button></div>
+      <div id="messages" role="log" aria-live="polite"></div>
+      <form id="chat-form" class="query-form chat-form">
+        <label for="message" class="sr-only">向论文助手提问</label>
+        <textarea id="message" rows="2" placeholder="第二篇怎样处理长序列？" maxlength="2500" required></textarea>
+        <button type="submit">发送</button>
+      </form>
+    </aside>
+  </main>
+</body>
+</html>

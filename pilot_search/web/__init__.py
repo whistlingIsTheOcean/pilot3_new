@@ -13,6 +13,9 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/research": ("research.html", "text/html; charset=utf-8"),
+    "/research.css": ("research.css", "text/css; charset=utf-8"),
+    "/research.js": ("research.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -27,7 +30,8 @@ class SearchHandler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.OK, content_type, body)
 
     def do_POST(self):
-        if self.path != "/api/search":
+        research_prefix = "/api/research/"
+        if self.path != "/api/search" and not self.path.startswith(research_prefix):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
         if self.headers.get_content_type() != "application/json":
@@ -39,7 +43,9 @@ class SearchHandler(BaseHTTPRequestHandler):
             if not 0 < size <= 8192:
                 raise ValueError("invalid body length")
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("query"), str):
+            if not isinstance(payload, dict):
+                raise ValueError("invalid query")
+            if self.path == "/api/search" and not isinstance(payload.get("query"), str):
                 raise ValueError("invalid query")
             choices = payload.get("author_choices", {})
             if not isinstance(choices, dict) or any(
@@ -51,6 +57,10 @@ class SearchHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if self.path.startswith(research_prefix):
+                payload = self.server.research_session().request(self.path.removeprefix(research_prefix), payload)
+                self._json(HTTPStatus.OK, payload)
+                return
             result = search(
                 payload["query"], slots=payload.get("slots", DEFAULT_SLOTS),
                 router=payload.get("router", DEFAULT_ROUTER), author_choices=choices,
@@ -59,7 +69,10 @@ class SearchHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         except DataSourceError:
-            self._json(HTTPStatus.BAD_GATEWAY, {"error": "Acemap 暂时不可用，请稍后重试"})
+            self._json(HTTPStatus.BAD_GATEWAY, {"error": "Acemap 或辅助服务暂时不可用，请稍后重试"})
+            return
+        except ImportError:
+            self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "请先安装期末版的 requirements-research.txt。"})
             return
 
         self._json(HTTPStatus.OK, asdict(result))
@@ -76,8 +89,32 @@ class SearchHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class SearchServer(ThreadingHTTPServer):
+    def __init__(self, port):
+        from threading import Lock
+
+        super().__init__(("127.0.0.1", port), SearchHandler)
+        self._research_lock = Lock()
+        self._research_session = None
+
+    def research_session(self):
+        from pilot_search.workflow.runtime import create_research_session
+
+        with self._research_lock:
+            if self._research_session is None:
+                self._research_session = create_research_session()
+            return self._research_session
+
+    def server_close(self):
+        try:
+            if self._research_session and self._research_session.memory:
+                self._research_session.memory.close()
+        finally:
+            super().server_close()
+
+
 def create_server(port=8000) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), SearchHandler)
+    return SearchServer(port)
 
 
 def serve(port=8000):

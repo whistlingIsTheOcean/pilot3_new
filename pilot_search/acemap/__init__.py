@@ -67,6 +67,11 @@ class AcemapClient:
         if not publication_date and row.get("publication_year"):
             publication_date = str(row["publication_year"])
         location = row.get("primary_location") or {}
+        abstract = row.get("abstract")
+        topic_ids = tuple(dict.fromkeys(
+            str(topic["id"]) for topic in row.get("topics") or ()
+            if isinstance(topic, dict) and topic.get("id")
+        ))
         return Paper(
             id=str(row["id"]),
             title=title,
@@ -76,4 +81,6 @@ class AcemapClient:
             url=doi_url(doi) if doi else location.get("landing_page_url"),
             author_ids=author_ids,
             authorship_complete=complete,
+            abstract=abstract if isinstance(abstract, str) and abstract.strip() else None,
+            topic_ids=topic_ids,
         )

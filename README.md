@@ -2,6 +2,20 @@
 
 使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。项目也支持英文日期和作者约束、同名作者消歧，以及基于 CS-KG 2.0 的方法发现。
 
+## 期末版论文助手
+
+在已安装本地模型依赖的 `.venv` 上安装 [期末版依赖](requirements-research.txt)，启动后访问 [论文助手](http://127.0.0.1:8011/research)。左侧搜索、右侧对话都可以检索。右侧可要求扩展参考文献、对当前列表追加日期约束，或单独问某篇论文的内容。
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-research.txt
+$env:PILOT_SEARCH_API_KEY = [Net.NetworkCredential]::new('', (Read-Host '校内模型 API Key' -AsSecureString)).Password
+& .\.venv\Scripts\python.exe -m pilot_search serve --port 8011
+~~~
+
+密钥仅由后端从进程环境读取。长期兴趣保存在用户目录的 `.pilot-search/memory.relate`，本地语义索引写入 `.pilot-search/papers.sqlite3`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
+
+推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
+
 ## 提交包解压后运行
 
 完整示例使用 Windows x64 和 Python 3.13。在解压出来的项目目录运行：

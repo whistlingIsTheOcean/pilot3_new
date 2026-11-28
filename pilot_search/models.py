@@ -12,6 +12,8 @@ class Paper:
     url: str | None = None
     author_ids: tuple[str, ...] = ()
     authorship_complete: bool = False
+    abstract: str | None = None
+    topic_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
