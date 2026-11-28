@@ -56,11 +56,12 @@ def _local_embedding_clients(encoder_path):
 
 
 async def open_graph(*, database=None, encoder_path=None):
-    api_key = os.environ.get("PILOT_SEARCH_API_KEY")
-    if not api_key:
-        raise RuntimeError("Set PILOT_SEARCH_API_KEY to enable Graphiti memory writes")
-    base_url = os.environ.get("PILOT_SEARCH_API_BASE_URL", "https://models.sjtu.edu.cn/api/v1")
-    model = os.environ.get("PILOT_SEARCH_CHAT_MODEL", "deepseek-chat")
+    from pilot_search.query.campus import campus_settings
+
+    settings = campus_settings()
+    if settings is None:
+        raise RuntimeError("Graphiti requires campus model credentials")
+    api_key, base_url, model = settings.api_key, settings.base_url, settings.model
     database = database or os.environ.get(
         "PILOT_SEARCH_GRAPHITI_DATABASE", str(Path.home() / ".pilot-search" / "memory.relate"),
     )

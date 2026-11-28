@@ -1,8 +1,8 @@
 import json
-import os
 from collections.abc import Mapping
 from urllib.request import Request, urlopen
 
+from pilot_search.query.campus import campus_settings
 from pilot_search.transport import DataSourceError
 
 
@@ -17,13 +17,11 @@ class JsonCompletion:
 
     @classmethod
     def from_environment(cls):
-        key = os.environ.get("PILOT_SEARCH_API_KEY")
-        if not key:
+        settings = campus_settings()
+        if settings is None:
             return None
         return cls(
-            api_key=key,
-            base_url=os.environ.get("PILOT_SEARCH_API_BASE_URL", "https://models.sjtu.edu.cn/api/v1"),
-            model=os.environ.get("PILOT_SEARCH_CHAT_MODEL", "deepseek-chat"),
+            api_key=settings.api_key, base_url=settings.base_url, model=settings.model,
         )
 
     def __call__(self, system: str, payload: Mapping[str, object]) -> dict:

@@ -10,7 +10,8 @@ from pilot_search.transport import DataSourceError
 
 
 ASSETS = {
-    "/": ("index.html", "text/html; charset=utf-8"),
+    "/": ("research.html", "text/html; charset=utf-8"),
+    "/pilot": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/research": ("research.html", "text/html; charset=utf-8"),
@@ -119,7 +120,7 @@ def create_server(port=8000) -> ThreadingHTTPServer:
 
 def serve(port=8000):
     with create_server(port) as server:
-        print(f"Pilot 3: http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"Acemap research assistant: http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

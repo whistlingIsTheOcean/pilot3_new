@@ -17,7 +17,9 @@ def main():
         raise RuntimeError("BART smoke test did not route the query to method discovery.")
     print("BART: intent routing passed.", flush=True)
 
-    _, paths, notices = discover(method_result.intent.task or query)
+    # The expanded catalog distinguishes forecasting from individual application domains.
+    task_description = "forecasting future measurements from a chronological sequence of past observations"
+    _, paths, notices = discover(task_description)
     if "CS-KG 2.0 任务锚定方式：文本向量。" not in notices or not paths:
         raise RuntimeError("BGE smoke test did not return a vector-anchored task.")
     if paths[0].task_id != "time_series_forecasting":

@@ -226,7 +226,7 @@ class EntrypointTests(unittest.TestCase):
                 self.assertEqual(main(["search", QUERY]), 0)
             with post_search(base, {"query": QUERY}) as response:
                 from_web = json.load(response)
-            with urlopen(base, timeout=5) as response:
+            with urlopen(base + "/pilot", timeout=5) as response:
                 html = response.read().decode("utf-8")
                 self.assertIn("多跳搜索结果", html)
                 self.assertRegex(html, r'<select id="slots">\s*<option value="spacy">')
@@ -240,6 +240,19 @@ class EntrypointTests(unittest.TestCase):
             self.assertEqual((result["analysis"]["slots"], result["analysis"]["router"]),
                              ("spacy", "rules"))
         self.assertEqual(from_cli, from_web)
+
+    def test_default_page_contains_the_research_chat_and_the_pilot_link(self):
+        with local_demo() as base:
+            with urlopen(base, timeout=5) as response:
+                home = response.read().decode("utf-8")
+            self.assertIn('id="chat-form"', home)
+            self.assertIn('id="search-form"', home)
+            self.assertIn('href="/pilot"', home)
+            with urlopen(base + "/research", timeout=5) as response:
+                self.assertEqual(response.read().decode("utf-8"), home)
+            with self.assertRaises(HTTPError) as missing:
+                urlopen(base + "/campus-api.local.json", timeout=5)
+            self.assertEqual(missing.exception.code, 404)
 
     def test_web_reports_invalid_input_and_acemap_failure(self):
         with patch("pilot_search.query.named_entities", return_value=()), local_demo() as base:

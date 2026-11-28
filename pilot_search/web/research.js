@@ -101,6 +101,13 @@ function renderRun(run) {
   document.querySelector("#primary").replaceChildren(...run.acemap_results.map((paper) => renderPaper(paper, run)));
   document.querySelector("#related").replaceChildren(...run.multi_hop_results.map((paper) => renderPaper(paper, run)));
   const plan = document.querySelector("#plan");
+  const methods = document.querySelector("#method-evidence");
+  methods.hidden = !run.plan.method_paths.length;
+  methods.querySelector("ul").replaceChildren(...run.plan.method_paths.map(path => {
+    const item = element("li", [path.task, path.relation, path.method].join(" · ") + " · ");
+    item.append(linkedText(path.paper_url, "来源论文"));
+    return item;
+  }));
   plan.hidden = false;
   plan.querySelector("p").textContent = [
     run.plan.queries.filter(Boolean).join(" / "),
@@ -202,6 +209,7 @@ newChat.addEventListener("click", () => {
   currentRun = null;
   for (const id of ["#primary", "#related", "#messages", "#author-choices"]) document.querySelector(id).replaceChildren();
   document.querySelector("#plan").hidden = true;
+  document.querySelector("#method-evidence").hidden = true;
   status.textContent = "";
   document.querySelector("#message").focus();
 });

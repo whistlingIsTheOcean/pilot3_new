@@ -4,15 +4,16 @@
 
 ## 期末版论文助手
 
-在已安装本地模型依赖的 `.venv` 上安装 [期末版依赖](requirements-research.txt)，启动后访问 [论文助手](http://127.0.0.1:8011/research)。左侧搜索、右侧对话都可以检索。右侧可要求扩展参考文献、对当前列表追加日期约束，或单独问某篇论文的内容。
+在已安装本地模型依赖的 `.venv` 上安装 [期末版依赖](requirements-research.txt)，启动后访问 [论文助手](http://127.0.0.1:8011/)。默认首页左侧是搜索，右侧是论文助手。两处都可以发起检索。右侧可扩展参考文献、对当前列表追加约束，或单独问某篇论文的内容。`/pilot` 是先导版入口。
 
 ~~~powershell
 & .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-research.txt
-$env:PILOT_SEARCH_API_KEY = [Net.NetworkCredential]::new('', (Read-Host '校内模型 API Key' -AsSecureString)).Password
 & .\.venv\Scripts\python.exe -m pilot_search serve --port 8011
 ~~~
 
-密钥仅由后端从进程环境读取。长期兴趣保存在用户目录的 `.pilot-search/memory.relate`，本地语义索引写入 `.pilot-search/papers.sqlite3`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
+后端默认使用交大校内 DeepSeek V4 Flash（`deepseek-chat`）。模型密钥可通过项目根目录的 `campus-api.local.json` 随受限交付提供，也可一次设置在用户目录的 `.pilot-search/campus-api.local.json`。文件格式为 `{"api_key":"交付用密钥"}`，启动会自动读取。也支持用环境变量 `PILOT_SEARCH_API_KEY` 覆盖。该配置由后端读取并排除在 Git 之外。只有有权使用该令牌的接收人应收到含它的压缩包。
+
+长期兴趣保存在用户目录的 `.pilot-search/memory.relate`，本地语义索引写入 `.pilot-search/papers.sqlite3`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
 
 推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
 
@@ -27,7 +28,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 
 安装脚本用本机 Python 新建 `.venv`，从 `.models/wheels` 离线安装固定版本的全部依赖，并从提交包加载模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。
 
-保持终端运行，在浏览器打开 [http://127.0.0.1:8001/](http://127.0.0.1:8001/)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，也可用 `--port` 改端口。
+保持终端运行，在浏览器打开 [先导版](http://127.0.0.1:8001/pilot)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，也可用 `--port` 改端口。
 
 ## 快速验证核心搜索
 
@@ -64,7 +65,15 @@ python -m pilot_search search "transformer for time series prediction" --slots r
 
 仅运行核心搜索时，解析模型缺失会提示并回退到规则。BGE 缺失时，方法发现会提示并回退到关键词任务锚定。
 
-方法发现使用 Danilo Dessì 等人发布的 [CS-KG 2.0 v1.0](https://zenodo.org/records/14167682) 的本地 CSV 子集，收录 **23 个深度学习任务及 46 条方法关系**，覆盖计算机视觉、自然语言处理、语音、时序、图学习和推荐系统。每条关系保留 CSV 成员文件名、原声明 ID、关系和原图所列的一个来源论文 ID。任务描述、别名和显示名用于本地检索。首轮论文检索由 Acemap 提供，按作者扩展访问 SemOpenAlex 的在线 SPARQL 接口。[查看任务与证据清单](pilot_search/planning/cskg_tasks.json)
+方法发现使用 Danilo Dessì 等人发布的 CS-KG 2.0 v1.0。扩展后的本地 CSV 从原发布包的第 14、15、28、29 号成员提取 **279 个任务、1,393 条去重的任务—方法关系**，覆盖视觉、语言、语音与音频、时序、图学习与推荐、学习与优化、医学应用及机器人与控制八组。与先导版手工核对的关系合并后，实际索引为 **279 个任务、1,437 条关系**。每行保留原始任务标识、谓词、声明 ID、CSV 成员、图谱支持数和一个来源论文 ID。`usesMethod` 表示图谱抽取到论文中使用该方法的关系。首轮论文检索由 Acemap 提供，书目图扩展使用 SemOpenAlex 的在线 SPARQL。 [数据发布](https://zenodo.org/records/14167682) · [扩展 CSV](pilot_search/planning/cskg_methods.csv) · [先导证据](pilot_search/planning/cskg_tasks.json)
+
+使用任务目录和深度学习方法标识筛选可追溯记录，按任务和方法去重，每任务最多保留 12 条新增关系。包含来源论文仅表明原发布包有此记录，实际方法发现还需结合在线论文核对。任务名或唯一别名可直接锚定，其他表达由本地 BGE 英文模型匹配。候选过于接近时继续用原任务描述在线搜索。例如「预测传感器的下一次读数」在扩展后的候选中，同时接近一般时序预测和风速预测，补充「根据按时间排序的历史观测预测未来值」可明确指向一般时序预测。
+
+持有原始发布包时，可在仓库根目录重建扩展 CSV。
+
+~~~powershell
+python -B -m scripts.build_cskg_subset --archive <csv_release_v1.zip路径> --shards 14 15 28 29
+~~~
 
 ## 模块
 

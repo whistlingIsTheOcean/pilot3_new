@@ -186,12 +186,14 @@ class ExecutionTests(unittest.TestCase):
 class DiscoveryTests(unittest.TestCase):
     def test_expanded_tasks_have_distinct_provenance(self):
         tasks = task_records()
-        self.assertGreaterEqual(len(tasks), 20)
+        self.assertGreaterEqual(len(tasks), 100)
+        self.assertGreaterEqual(sum(len(task["methods"]) for task in tasks), 1000)
         self.assertEqual(len(tasks), len({task["id"] for task in tasks}))
         statements = set()
         for task in tasks:
             with self.subTest(task=task["id"]):
-                self.assertGreaterEqual(len({edge["id"] for edge in task["methods"]}), 2)
+                self.assertTrue(task["methods"])
+                self.assertEqual(len(task["methods"]), len({edge["id"] for edge in task["methods"]}))
                 for edge in task["methods"]:
                     self.assertIn(edge["relation"], ("usesMethod", "solvesTask"))
                     self.assertRegex(edge["statement"], r"^\d+$")
@@ -248,3 +250,17 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(result.analysis.intent.kind, "method_discovery")
         self.assertEqual(result.plan.method_paths[0].method, "U-Net")
         self.assertIn("U-Net image segmentation", [c.args[0] for c in acemap.search.call_args_list])
+
+    def test_expanded_tasks_use_actual_csv_relations(self):
+        for task_name, task_id in (
+            ("traffic flow prediction", "traffic_flow_prediction"),
+            ("visual question answering", "visual_question_answering"),
+            ("knowledge graph completion", "knowledge_graph_completion"),
+        ):
+            with self.subTest(task=task_name):
+                _, paths, _ = discover(task_name, semantic=False)
+                self.assertTrue(paths)
+                self.assertTrue(all(path.task_id == task_id for path in paths))
+                self.assertTrue(all(path.paper_url.startswith("https://openalex.org/W") for path in paths))
+        _, unsupported, _ = discover("time series imputation", semantic=False)
+        self.assertTrue(all(path.task_id != "time_series_forecasting" for path in unsupported))
