@@ -122,7 +122,8 @@ function renderRun(run) {
     run.plan.date_from || run.plan.date_to ? [run.plan.date_from || "不限", run.plan.date_to || "不限"].join(" 至 ") : null,
     "在线锚点查询 " + run.attempted_terms.filter(Boolean).join(" / "),
     run.ranking.length ? [
-      activeRanks.has("text_similarity") ? "BGE 向量" : null,
+      run.recall_model ? `向量召回 ${run.recall_model}` : null,
+      activeRanks.has("text_similarity") ? "BGE-small 文本相似度" : null,
       activeRanks.has("query_ppr") ? "图谱 PPR" : null,
       activeRanks.has("cross_encoder") ? "交叉编码器精排已执行" : "交叉编码器精排未执行",
     ].filter(Boolean).join(" / ") : null,

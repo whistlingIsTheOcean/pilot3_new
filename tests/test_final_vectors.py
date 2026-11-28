@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from pilot_search.models import Paper
 from pilot_search.query.experiments import ModelUnavailable
-from pilot_search.retrieval.vectors import LocalCrossEncoder, LocalVectorIndex
+from pilot_search.retrieval.vectors import BGE_M3_ID, LocalCrossEncoder, LocalVectorIndex, open_paper_index
 
 
 class LocalVectorIndexTests(unittest.TestCase):
@@ -49,6 +49,30 @@ class LocalVectorIndexTests(unittest.TestCase):
         self.assertEqual(reopened.search("user query", 99), (papers[2], papers[0], papers[1]))
         with self.assertRaisesRegex(ValueError, "revision"):
             self.index("different-experiment")
+
+    def test_bge_m3_reencodes_cached_papers_into_a_separate_index(self):
+        root = Path(self.temporary.name)
+        m3 = root / "bge-m3"
+        m3.mkdir()
+        paper = Paper("a", "Time-series method", abstract="Evaluated on two benchmarks.")
+        original_encoder = Mock(return_value=((1.0, 2.0),))
+        new_encoder = Mock(return_value=((1.0, 2.0, 3.0),))
+        with patch("pilot_search.query.experiments.MODEL_ROOT", root), \
+             patch("pilot_search.query.experiments.encode", original_encoder), \
+             patch("pilot_search.retrieval.vectors.bge_m3_dense", new_encoder):
+            old_index = open_paper_index(root)
+            self.assertEqual(old_index.remember((paper,)), 1)
+            for asset in ("pytorch_model.bin", "config.json", "tokenizer.json", "tokenizer_config.json",
+                          "special_tokens_map.json"):
+                (m3 / asset).write_text(asset, encoding="utf-8")
+            new_index = open_paper_index(root)
+            self.assertEqual(new_index.model_id, BGE_M3_ID)
+            self.assertNotEqual(new_index.path, old_index.path)
+            self.assertEqual(new_index.remember(old_index.papers()), 1)
+            self.assertEqual(open_paper_index(root).search("时序方法", 1), (paper,))
+            self.assertEqual(new_encoder.call_args.args, (m3, ("时序方法",)))
+            self.assertEqual(open_paper_index(root, use_bge_m3=False).path, old_index.path)
+            self.assertEqual(old_index.search("forecasting", 1), (paper,))
 
     def test_metadata_refresh_preserves_complete_authorship_and_only_embeds_changed_content(self):
         original = Paper(

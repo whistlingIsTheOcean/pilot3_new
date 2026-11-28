@@ -17,6 +17,9 @@ from pilot_search.query import experiments
 
 
 Encoder = Callable[[Sequence[str]], Sequence[Sequence[float]]]
+BGE_M3_ID = "BAAI/bge-m3"
+BGE_M3_WEIGHT = "pytorch_model.bin"
+BGE_M3_MAX_LENGTH = 128
 _SCHEMA_VERSION = 1
 _EXPERIMENT_REVISION_FILES = ("model.safetensors", "config.json", "tokenizer.json")
 _BATCH_SIZE = 32
@@ -49,7 +52,11 @@ def _preserve_known_metadata(paper: Paper, prior: Paper) -> Paper:
 
 
 def _local_encoder_revision() -> str:
-    assets = tuple(experiments.MODEL_ROOT / "encoder" / name for name in _EXPERIMENT_REVISION_FILES)
+    return _encoder_revision(experiments.MODEL_ROOT / "encoder", _EXPERIMENT_REVISION_FILES)
+
+
+def _encoder_revision(path, files) -> str:
+    assets = tuple(path / name for name in files)
     if any(not asset.is_file() for asset in assets):
         return "local-model-unavailable"
     return _fingerprint_assets(tuple((asset, asset.stat().st_mtime_ns, asset.stat().st_size) for asset in assets))
@@ -62,6 +69,48 @@ def _fingerprint_assets(assets: tuple[tuple[Path, int, int], ...]) -> str:
         with path.open("rb") as source:
             fingerprint.update(hashlib.file_digest(source, "sha256").digest())
     return f"sha256:{fingerprint.hexdigest()}"
+
+
+@lru_cache(maxsize=1)
+def _load_bge_m3(path: Path):
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+    model = AutoModel.from_pretrained(path, dtype=torch.bfloat16, local_files_only=True)
+    model.eval()
+    return torch, tokenizer, model
+
+
+def bge_m3_dense(path: Path, texts: Sequence[str]) -> list[list[float]]:
+    """Use the benchmark's unprompted CLS representation for queries and documents."""
+    vectors = []
+    try:
+        with experiments.MODEL_LOCK:
+            torch, tokenizer, model = _load_bge_m3(path)
+            with torch.inference_mode():
+                for start in range(0, len(texts), 8):
+                    tokens = tokenizer(list(texts[start:start + 8]), padding=True, truncation=True,
+                                       max_length=BGE_M3_MAX_LENGTH, return_tensors="pt")
+                    vectors.extend(model(**tokens).last_hidden_state[:, 0].float().tolist())
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        raise experiments.ModelUnavailable("本地 BGE-M3 向量模型不可用。") from error
+    return vectors
+
+
+def open_paper_index(storage: Path, *, use_bge_m3=True):
+    path = experiments.MODEL_ROOT / "bge-m3"
+    if use_bge_m3:
+        files = (BGE_M3_WEIGHT, "config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")
+        revision = _encoder_revision(path, files)
+        if revision != "local-model-unavailable":
+            checkpoint_hash = revision.removeprefix("sha256:")
+            settings = f"cls-{BGE_M3_MAX_LENGTH}-bf16"
+            return LocalVectorIndex(
+                storage / f"papers-bge-m3-{checkpoint_hash[:12]}-{settings}.sqlite3", model_id=BGE_M3_ID,
+                model_revision=f"{revision}:{settings}", encode=lambda texts: bge_m3_dense(path, texts),
+            )
+    return LocalVectorIndex(storage / "papers.sqlite3")
 
 
 def _normalize(values: Sequence[float]) -> tuple[float, ...]:
@@ -135,6 +184,12 @@ class LocalVectorIndex:
         if len(raw) != len(texts):
             raise ValueError("Encoder result count does not match its input batch")
         return tuple(_normalize(vector) for vector in raw)
+
+    def papers(self) -> tuple[Paper, ...]:
+        """Return cached source records for re-encoding with another model."""
+        with closing(self._connect()) as database:
+            rows = database.execute("SELECT paper_json FROM documents ORDER BY paper_id")
+            return tuple(_paper_from_json(payload) for payload, in rows)
 
     def remember(self, papers: Sequence[Paper]) -> int:
         """Insert or refresh papers. Re-encode only when the text changes."""

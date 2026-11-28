@@ -15,7 +15,9 @@
 
 右侧可输入「我想要 VLA，24 年以后的成果」，从 2024-01-01 起筛选主结果和多跳结果。输入「OpenVLA 的后续工作的 VLA 有哪些」会查找论文并沿 SemOpenAlex 的入向引用扩展。要求解释论文内容或比较结果时会另做证据问答。
 
-长期兴趣保存在用户目录的 `.pilot-search/memory.relate`，本地语义索引写入 `.pilot-search/papers.sqlite3`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
+长期兴趣和本地语义索引保存在用户目录的 `.pilot-search/` 下。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
+
+如果 `.models/bge-m3/` 包含本地权重和分词器文件，期末版自动用 BGE-M3 的稠密向量召回缓存中的论文。BGE-M3 使用独立 SQLite 索引，缓存随检索增量更新，页面会显示实际参与召回的模型。需要切回原有 BGE-small 索引时，在启动前设置 `$env:PILOT_SEARCH_RECALL_MODEL = 'bge-small'`。BGE-small 仍用于候选文本相似度，交叉编码器由 `PILOT_SEARCH_RERANKER` 单独配置。 [模型和版本清单](scripts/retrieval_benchmark/models.json)
 
 推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
 

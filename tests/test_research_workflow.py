@@ -166,6 +166,18 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertEqual(run.multi_hop_results, (GRAPH_PAPER,))
         self.assertEqual(run.pool.paths[0].relation, "references")
 
+    def test_recall_model_adds_local_candidates_without_relaxing_date_filter(self):
+        cached = replace(RECENT, id="cached", title="Patch-based models for multivariate series")
+        self.service.local_index = SimpleNamespace(
+            model_id="BAAI/bge-m3", search=lambda query, limit: (cached, OLDER), remember=lambda hits: None,
+        )
+        run = self.service.search("Transformer forecasting after 2024")
+        self.assertEqual(run.recall_model, "BAAI/bge-m3")
+        self.assertEqual(run.pool.channels["local_vector"], (cached.id,))
+        self.assertIn(cached, run.acemap_results)
+        self.assertIn(RECENT, run.acemap_results)
+        self.assertNotIn(OLDER, run.pool.papers)
+
     def test_chat_reads_existing_run_without_changing_order_and_can_filter_in_a_new_run(self):
         session = ResearchSession(self.service)
         payload = {"user_id": "a" * 32, "session_id": "b" * 32, "query": "Transformer forecasting"}

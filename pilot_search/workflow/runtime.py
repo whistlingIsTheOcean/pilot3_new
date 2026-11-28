@@ -9,7 +9,7 @@ from pilot_search.graph.snapshot import GraphSnapshot
 from pilot_search.query.completion import JsonCompletion
 from pilot_search.query.experiments import ModelUnavailable, encode
 from pilot_search.ranking import GraphEmbeddingIndex
-from pilot_search.retrieval.vectors import LocalCrossEncoder, LocalVectorIndex
+from pilot_search.retrieval.vectors import LocalCrossEncoder, open_paper_index
 from pilot_search.transport import DataSourceError
 from pilot_search.workflow import ResearchService
 from pilot_search.workflow.session import ResearchSession
@@ -99,7 +99,7 @@ def create_research_session():
     complete = JsonCompletion.from_environment()
     storage = Path(os.environ.get("PILOT_SEARCH_DATA", Path.home() / ".pilot-search"))
     storage.mkdir(parents=True, exist_ok=True)
-    local_index = LocalVectorIndex(storage / "papers.sqlite3")
+    local_index = open_paper_index(storage, use_bge_m3=os.environ.get("PILOT_SEARCH_RECALL_MODEL") != "bge-small")
     graph_vectors = os.environ.get("PILOT_SEARCH_GRAPH_VECTORS")
     graph_snapshot = os.environ.get("PILOT_SEARCH_GRAPH_SNAPSHOT")
     reranker_path = os.environ.get("PILOT_SEARCH_RERANKER")

@@ -50,6 +50,7 @@ class SearchRun:
     attempted_terms: tuple[str, ...]
     notices: tuple[str, ...] = ()
     interest_sources: tuple[str, ...] = ()
+    recall_model: str | None = None
 
 
 class ResearchService:
@@ -316,14 +317,16 @@ class ResearchService:
             notices = (*notices, "本轮没有找到符合检索条件的关联论文。" if anchors.seeds or "selected_work" in pool.channels
                        else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
         return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
-                              attempted, parent, notices, main=main, related=related, interest_sources=interest_sources)
+                              attempted, parent, notices, main=main, related=related, interest_sources=interest_sources,
+                              recall_model=getattr(self.local_index, "model_id", None) if pool.channels.get("local_vector") else None)
 
     @staticmethod
     def _snapshot(text, plan, anchors, pool, ranking, assessments, conditions, attempted,
-                  parent, notices, *, main=(), related=(), interest_sources=()):
+                  parent, notices, *, main=(), related=(), interest_sources=(), recall_model=None):
         return SearchRun(
             uuid4().hex, parent, text, plan, anchors, pool, main, related, ranking, assessments,
             conditions, attempted, tuple(dict.fromkeys((*notices, *plan.notices, *pool.notices))), interest_sources,
+            recall_model,
         )
 
 
