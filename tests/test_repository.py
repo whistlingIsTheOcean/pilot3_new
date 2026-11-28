@@ -70,6 +70,34 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(decision=decision):
                 self.assertIn(decision, second_version)
 
+    @unittest.skipUnless((REPOSITORY / "PLAN.md").is_file(), "development plan is outside the submission")
+    def test_final_plan_records_shared_search_and_graph_workflows(self):
+        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        _, heading, final_plan = plan.partition("## 期末项目计划")
+        self.assertTrue(heading)
+        diagram = re.search(r"```mermaid\n(.*?)\n```", final_plan, re.DOTALL)
+        self.assertIsNotNone(diagram)
+        flow = diagram.group(1)
+        for edge in (
+            "LEFT --> S1", "CHAT --> ROUTE", "PUBLISH --> RESULTS", "MEMORY -->", "EMBED -.-> S6",
+        ):
+            with self.subTest(edge=edge):
+                self.assertIn(edge, flow)
+        self.assertEqual(
+            re.findall(r'^\| \*\*([1-8]) · ', final_plan, re.MULTILINE),
+            list("12345678"),
+        )
+        for contract in (
+            "保留左侧的结果和顺序",
+            "`rerank_results(run_id, focus, constraints)`",
+            "`get_paper_evidence(run_id, paper_ids, question)`",
+            "同一张图、同一邻接归一化、边权和重启率",
+            "`favorite_added`、`favorite_removed`",
+            "`GraphEmbeddingIndex.neighbors(seed_ids, limit)`",
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, final_plan)
+
     @unittest.skipUnless(
         (REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz").is_file(),
         "optional ConceptNet archive is outside the submission",
