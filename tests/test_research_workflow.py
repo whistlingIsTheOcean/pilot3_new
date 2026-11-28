@@ -15,6 +15,7 @@ from pilot_search.planning.research import plan_terms
 from pilot_search.query.research import parse
 from pilot_search.retrieval import merge_candidates
 from pilot_search.retrieval.arxiv import ArxivClient
+from pilot_search.transport import DataSourceError
 from pilot_search.workflow import ResearchService, interest_seeds
 from pilot_search.workflow.query_log import QueryLog
 from pilot_search.workflow.session import ResearchSession
@@ -61,7 +62,7 @@ class FakeGraph:
         if not anchors:
             return Expansion()
         if "cited_by" in relations:
-            paper = replace(GRAPH_PAPER, title="VLA model citing OpenVLA",
+            paper = replace(GRAPH_PAPER, title="VLA robot model citing OpenVLA",
                             publication_date="2024-07-01") if anchors[0].paper == OPENVLA else GRAPH_PAPER
             return Expansion((paper,), (replace(PATH, anchor_id=anchors[0].work_uri,
                                                        relation="cited_by", evidence_id=""),))
@@ -225,6 +226,67 @@ class LangGraphWorkflowTests(unittest.TestCase):
                 self.assertEqual(found.plan.date_from, floor)
                 self.assertEqual(found.acemap_results, (valid,))
                 self.assertEqual(found.multi_hop_results, ())
+
+    def test_publication_constraints_survive_full_name_surname_and_topic_paraphrases(self):
+        wrong_topic = replace(RECENT, id="wrong-topic", author_ids=("a1",))
+        wrong_author = replace(VLA_PAPER, id="wrong-author", author_ids=("a2",))
+        same_author = replace(VLA_PAPER, author_ids=("a1",))
+        too_old = replace(same_author, id="too-old", publication_date="2018-02-12")
+
+        def model_down(*args):
+            raise DataSourceError("bad model response")
+
+        for entrypoint in ("search", "chat"):
+            for query, name, floor, scoped in (
+                ("Hongjie Fang 2022年以后的论文", "Hongjie Fang", "2022-01-01", False),
+                ("vla领域，Hongjie Fang 2022年以后的论文", "Hongjie Fang", "2022-01-01", True),
+                ("VISION LANGUAGE ACTION 领域, hongjie fang 2022年起的论文", "Hongjie Fang", "2022-01-01", True),
+                ("hinton 2020年以后的论文", "Geoffrey E. Hinton", "2020-01-01", False),
+                ("作者包含hinton ，2020年以后的论文", "Geoffrey E. Hinton", "2020-01-01", False),
+            ):
+                with self.subTest(entrypoint=entrypoint, query=query):
+                    acemap = Mock()
+                    acemap.search.return_value = (same_author, too_old, wrong_author, wrong_topic)
+                    acemap.find_authors.return_value = (AuthorOption("a1", name), AuthorOption("a2", name))
+                    service = ResearchService(acemap=acemap, graph=FakeGraph(), complete=model_down)
+                    session = ResearchSession(service)
+                    payload = {"user_id": "a" * 32, "session_id": "b" * 32}
+                    first = session.request("search", {**payload, "query": "history papers"})["run"]
+                    payload = {**payload, "run_id": first["run_id"], "query": query}
+                    ambiguous = session.request(entrypoint, payload)
+                    self.assertNotIn("answer", ambiguous)
+                    self.assertEqual(len(ambiguous["run"]["plan"]["author_selections"]), 1)
+                    self.assertEqual(ambiguous["run"]["acemap_results"], ())
+                    selected = session.request(entrypoint, {**payload, "author_choices": {"0": "a1"}})["run"]
+                    self.assertEqual(selected["plan"]["include_ids"], ("a1",))
+                    self.assertEqual(selected["plan"]["date_from"], floor)
+                    expected = {same_author.id} if scoped else {same_author.id, wrong_topic.id}
+                    self.assertEqual({paper["id"] for paper in selected["acemap_results"]}, expected)
+
+    def test_router_cannot_use_old_results_without_a_real_reference(self):
+        session = ResearchSession(self.service)
+        payload = {"user_id": "a" * 32, "session_id": "b" * 32}
+        old = session.request("search", {**payload, "query": "Transformer forecasting"})["run"]
+        self.completion.action = {"action": "answer", "positions": [1]}
+        for query in ("一个完全不同的主题", "多跳结果第九篇讲了什么？", "第99篇是怎样做实验的？"):
+            with self.subTest(query=query):
+                result = session.request("chat", {**payload, "run_id": old["run_id"], "query": query})
+                self.assertNotIn("answer", result)
+                self.assertIn("请", result["reply"])
+
+    def test_author_works_without_a_grounded_author_does_not_search_by_keyword(self):
+        self.service.complete = lambda *_: {"kind": "author_works", "topic": "unrelated keywords"}
+        result = self.service.search("给我那位作者发过的文章")
+        self.assertEqual(result.plan.queries, ())
+        self.assertEqual(result.acemap_results, ())
+        self.assertEqual(self.acemap.queries, [])
+
+    def test_a_single_fuzzy_author_match_requires_confirmation(self):
+        self.acemap.find_authors = Mock(return_value=(AuthorOption("h", "Hongjie Fang"),))
+        run = self.service.search("作者包含Hongji Fang 2022年以后的论文")
+        self.assertEqual(run.plan.include_ids, ())
+        self.assertEqual([option.id for option in run.plan.author_selections[0].options], ["h"])
+        self.assertEqual(run.acemap_results, ())
 
     def test_named_paper_and_multi_hop_ordinal_get_labeled_evidence(self):
         run = self.service.search("Transformer forecasting")

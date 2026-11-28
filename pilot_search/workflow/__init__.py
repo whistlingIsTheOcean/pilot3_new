@@ -8,15 +8,18 @@ from pilot_search.evidence import EvidenceBundle, check_conditions, get_paper_ev
 from pilot_search.graph.expansion import Anchor, Expansion, ResearchGraph
 from pilot_search.identity import normalize_doi, text_words
 from pilot_search.models import AuthorMention, SearchPlan
+from pilot_search.planning import matching_author_name
 from pilot_search.query.experiments import ModelUnavailable
 from pilot_search.planning.research import (
     AnchorCandidates, allowed_relations, combine_expansions, compile_plan, link,
     new_refinement_terms, plan_terms, refine,
 )
 from pilot_search.planning.paper_relations import (
-    has_topic_phrase, papers_mentioning_anchor, resolve_paper, same_author_papers, same_work, version_title,
+    papers_mentioning_anchor, resolve_paper, same_author_papers, same_work, version_title,
 )
-from pilot_search.query.research import IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, author_name_hint, parse
+from pilot_search.query.research import (
+    IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, author_alias, author_publication_request, explicit_topic, parse,
+)
 from pilot_search.ranking import GraphEdge, RankingFocus, WorkingGraph, personalized_pagerank, rank
 from pilot_search.results.constraints import publication_order, publication_span
 from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
@@ -138,20 +141,34 @@ class ResearchService:
         return {"terms": terms, "decision": decision}
 
     def search(self, text, *, context=None, author_choices=None, parent=None, interests=None, requested_relations=()):
-        draft = parse(text, self.complete, context=context)
-        name = author_name_hint(text)
-        author = next((mention for mention in draft.intent.authors if mention.role == "include"), None)
-        if (name and name.isascii() and not draft.intent.authors and not draft.intent.method_hint
-                and any(text_words(option.name) == text_words(name) for option in self.acemap.find_authors(name))):
-            author = AuthorMention("include", name)
-        if name and author and (draft.intent.kind == "author_works" or text_words(author.name) == text_words(name)):
-            intent = replace(draft.intent, topic="", task=None, method_hint=None, kind="author_works",
-                             authors=(author,))
+        request = author_publication_request(text)
+        if request and (request.explicit or any(
+            matching_author_name(text_words(request.name), text_words(option.name))
+            for option in self.acemap.find_authors(request.name)
+        )):
+            name = author_alias(request.name) or request.name
+            scope = explicit_topic(text)
+            intent = replace(parse(text).intent, topic=scope or "", task=None, method_hint=None, kind="author_works",
+                             authors=(AuthorMention("include", name),))
             anchors = AnchorCandidates()
             plan = compile_plan(IntentDraft(intent), anchors, {}, self.acemap, author_choices or {})
-            pool = retrieve(self.acemap, plan, Expansion()) if not plan.author_selections else CandidatePool((), {})
-            return self._rank_run(text, plan, anchors, pool, draft.conditions, (), parent,
-                                  self.setup_notices + draft.notices, interests, report_empty_paths=False)
+            pool = CandidatePool((), {})
+            if not plan.author_selections:
+                if scope:
+                    plan = replace(plan, queries=(*plan.queries, ""))
+                pool = retrieve(self.acemap, plan, Expansion())
+                if not pool.papers:
+                    pool = replace(pool, notices=(*pool.notices, "未找到同时符合所选作者、日期与指定主题的论文。"))
+            return self._rank_run(text, plan, anchors, pool, (), (), parent, self.setup_notices, interests,
+                                  report_empty_paths=False)
+        draft = parse(text, self.complete, context=context)
+        if (request and draft.notices and not draft.intent.authors) or (
+                draft.intent.kind == "author_works" and not any(author.role == "include" for author in draft.intent.authors)):
+            note = (f"暂时无法确认「{request.name}」是作者还是主题。请补充完整姓名或明确主题。"
+                    if request else "请提供作者姓名，才能按作者身份检索论文。")
+            plan = SearchPlan((), draft.intent.date_from, draft.intent.date_to, (), (), "relevance",
+                              notices=(note,))
+            return self._snapshot(text, plan, AnchorCandidates(), CandidatePool((), {}), (), (), (), (), parent, draft.notices)
         discovered = self.discover.invoke({"draft": draft, "terms": plan_terms(draft)})
         anchors = discovered["anchors"]
         plan = compile_plan(draft, anchors, discovered["decision"], self.acemap, author_choices or {})
@@ -218,33 +235,28 @@ class ResearchService:
         span = publication_span(anchor.publication_date)
         intent = parse(text).intent
         earliest = max(filter(None, (span[1] if request.after_anchor and span else None, intent.date_from)), default=None)
-        plan = SearchPlan((anchor.title,), earliest, intent.date_to, (), (), intent.sort)
-        try:
-            seeds = self.graph.link(((anchor, anchor.title),), limit=1) if request.relation else ()
-        except DataSourceError:
-            seeds = ()
+        plan = SearchPlan((anchor.title,), earliest, intent.date_to, (), (), intent.sort, topic_scope=request.topic)
         expansion = Expansion()
         notices = []
+        try:
+            seeds = self.graph.link(((anchor, anchor.title),), limit=1) if request.relation not in (None, "mentions_work") else ()
+        except DataSourceError:
+            seeds = ()
+            notices.append("SemOpenAlex 锚点查询暂不可用。")
         if request.after_anchor and not span:
             notices.append("未能核验指定论文的发表日期，暂不列出受该日期限制的后续论文。")
         elif earliest and plan.date_to and earliest > plan.date_to:
             notices.append("指定的日期范围和锚点发表时间没有交集。")
+        elif request.relation == "mentions_work":
+            expansion = papers_mentioning_anchor(self.acemap, anchor, request.name, topic=request.topic,
+                                                earliest=earliest, latest=plan.date_to)
         elif request.relation:
             graph_relation = "shared_author_topic" if request.same_topic else request.relation
             expansion = self.graph.expand(seeds, (graph_relation,), date_range=(earliest, plan.date_to))
-            if request.topic:
-                verified = tuple(paper for paper in expansion.papers if has_topic_phrase(paper, request.topic))
-                verified_ids = {paper.id for paper in verified}
-                expansion = replace(expansion, papers=verified,
-                                    paths=tuple(path for path in expansion.paths if path.candidate_id in verified_ids))
             if request.relation == "shared_author":
                 author_hits = same_author_papers(self.acemap, anchor, earliest=earliest, latest=plan.date_to,
                                                same_topic=request.same_topic, topic=request.topic)
                 expansion = combine_expansions(author_hits, expansion)
-            elif request.relation == "cited_by" and request.name and not expansion.papers:
-                mentioned = papers_mentioning_anchor(self.acemap, anchor, request.name, topic=request.topic,
-                                                    earliest=earliest, latest=plan.date_to)
-                expansion = combine_expansions(mentioned, expansion)
         related = tuple(paper for paper in expansion.papers if not same_work(paper, anchor))
         # The date floor applies only to related papers. The confirmed target always stays in the main pane.
         pool = merge_candidates({"semopenalex": related}, expansion.paths, plan, expansion.notices,

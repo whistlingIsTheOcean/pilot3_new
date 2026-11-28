@@ -186,6 +186,7 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(answer.claims[0].text, answer.citations[0].text)
         self.assertEqual(answer.citations[0].paper_id, "a")
         self.assertTrue(answer.missing_evidence)
+        self.assertIn("《b》暂缺可核验的摘要或正文", answer.text)
 
     def test_model_rejection_preserves_labeled_source_excerpt(self):
         evidence = get_paper_evidence((paper("a", "The method transfers across robots."),), "What does it solve?")

@@ -8,11 +8,15 @@ from dataclasses import dataclass
 from pilot_search.graph.expansion import Expansion, GraphPath
 from pilot_search.identity import normalize_doi, text_words
 from pilot_search.planning import TOPIC_ALIASES
-from pilot_search.query.research import LATER_WORKS, optional_text
+from pilot_search.query.research import LATER_WORKS, explicit_topic, optional_text
 from pilot_search.transport import DataSourceError
 
 
 SHARED_AUTHOR = re.compile(r"共享作者|同作者|相同作者|共同作者|作者们?.{0,10}(?:后续|其他|还)|\bsame author[s]?\b", re.I)
+FOLLOW_UP_PAPERS = re.compile(r"后续(?:的)?[\w\s-]{0,30}?(?:论文|工作|研究)|\b(?:follow[- ]up|papers citing)\b", re.I)
+REFERENCES = re.compile(r"参考文献|引用了哪些|\breferences of\b", re.I)
+CITED_BY = re.compile(r"引用(?:了)?(?:这篇|《)|(?:哪些|谁).{0,8}引用|\b(?:cited by|papers citing)\b", re.I)
+MENTIONS = re.compile(r"(?:明确)?提[到及]|\b(?:papers mentioning|mentioning)\b", re.I)
 PAPER_LOOKUP = re.compile(r"这篇|(?:没|未)显示|找不到")
 POSITION = re.compile(r"第\s*([一二三四五六七八九十]|\d+)\s*篇")
 SUMMARY = re.compile(r"讲了什么|说了什么|概述|总结|用[了的]什么方法|\bsummarize\b", re.I)
@@ -45,7 +49,11 @@ class PaperRelationRequest:
 
 
 def relation_request(query):
-    relation = "shared_author" if SHARED_AUTHOR.search(query) else "cited_by" if LATER_WORKS.search(query) else None
+    follow_up = bool(LATER_WORKS.search(query) or FOLLOW_UP_PAPERS.search(query))
+    relation = next((name for cue, name in (
+        (REFERENCES.search(query), "references"), (SHARED_AUTHOR.search(query), "shared_author"),
+        (CITED_BY.search(query), "cited_by"), (MENTIONS.search(query), "mentions_work"), (follow_up, "cited_by"),
+    ) if cue), None)
     position = POSITION.search(query)
     named = NAMED_PAPER.search(query)
     quoted = QUOTED_PAPER.search(query)
@@ -55,10 +63,8 @@ def relation_request(query):
     ) and not query[:position.start()].strip())
     if not relation and not simple_summary and not PAPER_LOOKUP.search(query) and not paper_identifier(query):
         return None
-    topic = next((full for short, full in TOPIC_ALIASES.items() if re.search(
-        rf"(?<![A-Za-z0-9_-]){re.escape(short)}(?![A-Za-z0-9_-])|{re.escape(full)}", query, re.I,
-    )), None)
-    after_anchor = bool(LATER_WORKS.search(query) or re.search(r"不早于", query))
+    topic = explicit_topic(query)
+    after_anchor = relation != "references" and bool(follow_up or re.search(r"不早于", query))
     if position and not (quoted or doi):
         label = position[1]
         index = int(label) if label.isdecimal() else "一二三四五六七八九十".index(label) + 1
@@ -69,6 +75,20 @@ def relation_request(query):
     if name:
         return PaperRelationRequest(name, None, relation, after_anchor, bool(SUMMARY.search(query)), topic)
     return None
+
+
+def proposed_relation(query, proposal):
+    """Validate a model-proposed anchor using a verbatim mention from this turn."""
+    if not isinstance(proposal, dict):
+        return None
+    mention = optional_text(proposal.get("mention"), length=180)
+    relation = proposal.get("relation")
+    if (not mention or mention.casefold() not in query.casefold()
+            or relation not in (None, "cited_by", "references", "shared_author", "mentions_work")):
+        return None
+    return PaperRelationRequest(mention, None, relation,
+                                relation != "references" and bool(FOLLOW_UP_PAPERS.search(query) or re.search("不早于", query)),
+                                bool(SUMMARY.search(query)), explicit_topic(query))
 
 
 def paper_identifier(query):

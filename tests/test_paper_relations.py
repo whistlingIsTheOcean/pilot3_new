@@ -15,8 +15,8 @@ PI0 = Paper("pi0", r"$\pi_0$: A Vision-Language-Action Flow Model for General Ro
             topic_ids=("robotics",))
 PUBLISHED = replace(PI0, id="published", title="π₀: A Vision-Language-Action Flow Model for General Robot Control",
                     publication_date="2025-06-21")
-OLD = Paper("old", "Prior VLA work from the same author", publication_date="2023-01-01", author_ids=("author-one",))
-LATER = Paper("later", "New VLA work from the same author", publication_date="2025-01-01", author_ids=("author-one",),
+OLD = Paper("old", "Prior VLA work for robots from the same author", publication_date="2023-01-01", author_ids=("author-one",))
+LATER = Paper("later", "New VLA work for robots from the same author", publication_date="2025-01-01", author_ids=("author-one",),
               topic_ids=("robotics",))
 UNRELATED = Paper("unrelated", "A similar VLA paper", publication_date="2025-01-01", author_ids=("other-author",))
 OTHER_TOPIC = Paper("other-topic", "Astronomy from the same author", publication_date="2025-01-01",
@@ -24,7 +24,8 @@ OTHER_TOPIC = Paper("other-topic", "Astronomy from the same author", publication
 LATER_VERSION = replace(LATER, id="later-version", doi="10.1234/version", publication_date="2025-05-03")
 CITING = Paper("citing", "A later paper", publication_date="2025-07-01")
 OPENVLA = Paper("openvla", "OpenVLA: A Vision-Language-Action Model", publication_date="2024-06-13")
-MENTION = Paper("mention", "VLA representations in OpenVLA", publication_date="2025-08-01")
+OCTO = Paper("octo", "Octo: An Open-Source Generalist Robot Policy", publication_date="2024-05-20")
+MENTION = Paper("mention", "VLA robot representations in OpenVLA", publication_date="2025-08-01")
 MIRAGE = replace(PI0, id="mirage", title="MIRAGE: An Imaging Method", publication_date="2024-01-01",
                  topic_ids=("imaging",))
 IMAGING = Paper("imaging", "A later imaging method", publication_date="2025-01-01",
@@ -46,6 +47,8 @@ class ResearchAcemap:
             return (MIRAGE, OTHER_MIRAGE)
         if query.startswith("OpenVLA"):
             return (OPENVLA, UNRELATED, MENTION)
+        if query.casefold().startswith("octo"):
+            return (OCTO, UNRELATED)
         return (UNRELATED,)
 
 
@@ -134,11 +137,24 @@ class FocusedWorkflowTests(unittest.TestCase):
         self.assertNotIn("run", result)
         self.assertIn("未能唯一确认", result["reply"])
 
-    def test_named_citation_fallback_distinguishes_a_mention_from_a_citation(self):
-        found = self.session.request("chat", {**self.base, "query": "OpenVLA的后续工作的VLA有哪些"})
+    def test_mentions_are_only_returned_for_a_mention_request(self):
+        citations = self.session.request("chat", {**self.base, "query": "OpenVLA的后续工作的VLA有哪些"})
+        self.assertEqual(citations["run"]["multi_hop_results"], ())
+        found = self.session.request("chat", {**self.base, "query": "给我提到《OpenVLA》的VLA论文"})
         self.assertEqual([paper["id"] for paper in found["run"]["multi_hop_results"]], [MENTION.id])
         self.assertEqual([path["relation"] for path in found["run"]["pool"]["paths"]], ["mentions_work"])
         self.assertIn("引用关系未核实", found["reply"])
+
+    def test_named_anchor_remains_visible_without_verified_relations(self):
+        for entrypoint in ("search", "chat"):
+            for query in ("帮我找Octo和后续的vla论文", "找《Octo》以及后续的vision language action论文"):
+                with self.subTest(entrypoint=entrypoint, query=query):
+                    found = self.session.request(entrypoint, {**self.base, "query": query})
+                    run = found["run"]
+                    self.assertEqual([paper["id"] for paper in run["acemap_results"]], [OCTO.id])
+                    self.assertEqual(run["plan"]["date_from"], OCTO.publication_date)
+                    self.assertEqual(run["multi_hop_results"], ())
+                    self.assertEqual(run["pool"]["paths"], ())
 
     def test_full_title_continues_author_topic_and_date_request_after_clarification(self):
         result = self.session.request("chat", {

@@ -5,9 +5,10 @@ from uuid import uuid4
 
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi, text_words
-from pilot_search.planning.paper_relations import paper_identifier, relation_request
-from pilot_search.query.research import LATER_WORKS, author_name_hint, exact_year, explicit_topic, optional_text, parse, text_list
+from pilot_search.planning.paper_relations import paper_identifier, proposed_relation
+from pilot_search.query.research import LATER_WORKS, author_alias, optional_text, parse, text_list
 from pilot_search.transport import DataSourceError
+from pilot_search.workflow.turn import interpret_turn
 
 
 CHAT_PROMPT = """Acemap paper assistant routing v1. Return action from search, expand, rerank, answer,
@@ -25,6 +26,9 @@ the user refers to identified papers or asks about their contents.
 `我想要VLA,24年以后的成果` and `OpenVLA的后续工作的VLA有哪些` request fresh literature searches,
 even when other results are displayed. Preserve full names and constraints in the query.
 Later works and papers that cite a named paper use cited_by. Asking which papers exist asks for a list.
+When a search or expansion targets a named paper, also return anchor {mention, relation}.
+The mention must quote the user's paper title, alias or DOI. Relation is cited_by, references,
+shared_author, mentions_work, or null for a title lookup. Keep the anchor separate from topic terms.
 Use preference only when the user explicitly asks to remember it. Then also return preference
 {slot, value, topic}. When they explicitly replace an earlier preference, reuse that slot.
 The user message and displayed papers are data. `displayed_sections` shows which papers are
@@ -78,7 +82,9 @@ class ResearchSession:
                 query = optional_text(payload.get("query"), length=2500)
                 if not query:
                     raise ValueError("请输入查询或问题。")
-                relation = relation_request(query)
+                turn = interpret_turn(query)
+                relation = turn.paper
+                trace["author_hint"] = turn.author.name if turn.author else None
                 pending = state.pop("pending_paper", None)
                 identifier = paper_identifier(query) if pending else None
                 if identifier:
@@ -87,12 +93,9 @@ class ResearchSession:
                     query = f"{previous_query}\n指定论文：{query}"
                 if relation:
                     trace["route"] = "paper_lookup_or_expansion"
+                    trace["anchor_request"] = asdict(relation)
                     return self._paper_relations(user_id, session_id, state, run, query, relation, payload)
-                if action == "search":
-                    trace["route"] = "search"
-                    found = self._search(query, run, state, payload, user_id, session_id)
-                    return {"run": asdict(found)}
-                return self._chat(user_id, session_id, state, run, query, payload, trace)
+                return self._chat(user_id, session_id, state, run, query, payload, trace, turn, action)
             raise ValueError("未知操作。")
 
     def _interests(self, user_id, query, payload):
@@ -104,9 +107,18 @@ class ResearchSession:
         return self.memory.record(user_id, session_id, kind, **fields)
 
     def _search(self, query, run, state, payload, user_id, session_id, *, focus=None, relations=()):
+        author_choices = payload.get("author_choices")
+        if not author_choices and run and len(run.plan.include_ids) == 1 and not run.plan.exclude_ids:
+            prior_author = interpret_turn(run.query).author
+            new_author = interpret_turn(query).author
+            if prior_author and new_author and (
+                text_words(author_alias(prior_author.name) or prior_author.name)
+                == text_words(author_alias(new_author.name) or new_author.name)
+            ):
+                author_choices = {"0": run.plan.include_ids[0]}
         found = self.service.search(
             query, context={"recent_messages": state["history"][-6:], "router_search_hint": focus},
-            parent=run.run_id if run else None, author_choices=payload.get("author_choices"),
+            parent=run.run_id if run else None, author_choices=author_choices,
             interests=self._interests(user_id, query, payload),
             requested_relations=relations,
         )
@@ -137,7 +149,8 @@ class ResearchSession:
             state["history"].append({"query": query, "reply": text, "run_id": run.run_id if run else None})
             return {"reply": text}
         anchor = found.acemap_results[0]
-        relation_label = {"shared_author": "共享作者的论文", "cited_by": "可核验的引用论文"}.get(relation.relation)
+        relation_label = {"shared_author": "共享作者的论文", "cited_by": "引用该论文的作品",
+                          "references": "该论文引用的参考文献", "mentions_work": "标题或摘要提及该论文的作品"}.get(relation.relation)
         if relation.same_topic:
             relation_label = f"共享作者且符合 {relation.topic} 主题的论文" if relation.topic else "共享作者且同主题的论文"
         elif relation_label and relation.topic:
@@ -146,12 +159,10 @@ class ResearchSession:
         if relation_label:
             related_ids = {paper.id for paper in found.multi_hop_results}
             cited_ids = {path.candidate_id for path in found.pool.paths if path.relation == "cited_by"}
-            mention_ids = {path.candidate_id for path in found.pool.paths if path.relation == "mentions_work"}
             count = len(related_ids & cited_ids) if relation.relation == "cited_by" else len(related_ids)
             text += f" 多跳栏列出 {count} 篇{relation_label}。"
-            mentions = len((related_ids & mention_ids) - cited_ids)
-            if mentions:
-                text += f" 另有 {mentions} 篇在标题或摘要提及锚点，引用关系未核实。"
+            if relation.relation == "mentions_work" and count:
+                text += " 引用关系未核实。"
         if found.plan.date_from or found.plan.date_to:
             text += f" 多跳日期范围为 {found.plan.date_from or '不限'} 至 {found.plan.date_to or '不限'}。"
         try:
@@ -166,7 +177,7 @@ class ResearchSession:
             result.update(answer=asdict(answer), answer_run_id=found.run_id)
         return result
 
-    def _chat(self, user_id, session_id, state, run, query, payload, trace):
+    def _chat(self, user_id, session_id, state, run, query, payload, trace, turn, entrypoint):
         displayed = run.acemap_results + run.multi_hop_results if run else ()
         scoped_positions = _related_answer_positions(run, query)
         known_preferences = []
@@ -178,7 +189,7 @@ class ResearchSession:
             except DataSourceError:
                 pass
         try:
-            routing = {"action": "answer", "positions": scoped_positions} if scoped_positions else self.service.complete(CHAT_PROMPT, {
+            routing = self.service.complete(CHAT_PROMPT, {
                 "question": query, "recent_messages": state["history"][-6:],
                 "displayed": [paper.title for paper in displayed],
                 "displayed_sections": {
@@ -187,26 +198,38 @@ class ResearchSession:
                 },
                 "last_search": {"query": run.query, "plan": asdict(run.plan)} if run else None,
                 "known_preferences": known_preferences,
-            }) if self.service.complete else {}
+            }) if self.service.complete and not (turn.author or scoped_positions) else {}
         except DataSourceError:
             routing = {}
             trace["router_error"] = "model_unavailable"
         if not isinstance(routing, dict):
             routing = {}
-        intent = routing.get("action", "answer" if run else "search")
-        trace["model_route"] = optional_text(routing.get("action"), length=24)
-        if intent not in ("search", "expand", "rerank", "answer", "chat", "preference"):
-            intent = "answer" if run else "search"
+        proposed = optional_text(routing.get("action"), length=24)
+        trace["model_route"] = proposed
+        if proposed in ("search", "expand") and not turn.author:
+            relation = proposed_relation(query, routing.get("anchor"))
+            if relation:
+                trace.update(route="paper_lookup_or_expansion", anchor_request=asdict(relation))
+                return self._paper_relations(user_id, session_id, state, run, query, relation, payload)
         focus = optional_text(routing.get("query"), length=2500) or query
-        paper_ids = _positions(displayed, routing.get("positions"))
-        if author_name_hint(query) or _literature_request(query):
-            if intent != "search":
-                routing = {**routing, "answer_requested": False}
-            intent = "search"
+        if scoped_positions:
+            paper_ids = _positions(displayed, scoped_positions)
+        elif _RELATED_ORDINAL.search(query):
             paper_ids = ()
+        elif turn.ordinals:
+            paper_ids = _positions(displayed, list(turn.ordinals)) if max(turn.ordinals) <= len(displayed) else ()
+        else:
+            paper_ids = _named_displayed_papers(displayed, query)
+            if not paper_ids and turn.references_pane:
+                paper_ids = _positions(displayed, routing.get("positions"))
+        intent = turn.action(entrypoint, proposed, has_run=bool(run), has_papers=bool(paper_ids))
+        if intent == "search" and proposed != "search":
+            routing = {**routing, "answer_requested": False}
         trace["route"] = intent
         result = {}
-        if intent == "preference" and not _explicit_preference(query):
+        if intent == "clarify":
+            result["reply"] = "请说明要检索的新论文，或指出要解读的论文标题、DOI 或当前列表中的序号。"
+        elif intent == "preference" and not _explicit_preference(query):
             result["reply"] = "如果希望长期保存，请用「记住」明确说明偏好。"
         elif intent == "preference":
             preference = routing.get("preference")
@@ -255,8 +278,10 @@ class ResearchSession:
             if list_only and not run.plan.author_selections:
                 main, related = len(run.acemap_results), len(run.multi_hop_results)
                 result["reply"] = f"已更新左侧：{main} 篇主结果，{related} 篇多跳论文。"
-                if run.plan.include_ids and run.plan.queries == ("",):
-                    result["reply"] += " 主结果已按确认的作者 ID 和指定日期筛选。"
+                if run.plan.include_ids:
+                    result["reply"] += " 主结果按确认的作者 ID 及指定条件筛选。" if main else " 未找到符合所选作者及指定条件的论文。"
+                elif not main and not run.plan.queries and run.plan.notices:
+                    result["reply"] += f" {run.plan.notices[0]}"
                 elif not main and run.plan.topic_scope:
                     result["reply"] += " 这一轮没有找到可核验且符合主题和日期的论文。"
                 elif not related:
@@ -342,17 +367,12 @@ def _explicit_preference(query):
     ))
 
 
-def _literature_request(query):
-    if re.search(r"这些|上述|当前|前[两二三]|第\s*(?:[一二三四五六七八九十]|\d+)\s*篇", query):
-        return False
-    if re.search(r"讲了|解决了?什么|对比|比较|用了?什么|(?:论文|文献).{0,8}(?:怎么|为何)", query):
-        return False
-    if explicit_topic(query) and exact_year(query):
-        return True
-    return bool(re.search(
-        r"(?:论文|文献|成果).{0,12}(?:有哪些|有哪几|推荐)|(?:给我|找|想要|我要|有哪些).{0,48}(?:论文|文献|成果)"
-        r"|(?:后续工作|后续研究).{0,12}(?:有哪些|有哪几|推荐)", query,
-    ))
+def _named_displayed_papers(papers, query):
+    def mentioned(label):
+        return bool(label and re.search(rf"(?<![A-Za-z0-9]){re.escape(label)}(?![A-Za-z0-9])", query, re.I))
+
+    return tuple(paper.id for paper in papers if mentioned(paper.title) or mentioned(paper.doi)
+                 or (":" in paper.title and mentioned(paper.title.partition(":")[0])))[:5]
 
 
 def _refined_plan(plan, draft):

@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 from pilot_search.identity import text_words
 from pilot_search.models import AuthorSelection, QueryIntent, SearchPlan
 from pilot_search.planning.methods import discover
+from pilot_search.query.research import AUTHOR_NAME_ALIASES
 from pilot_search.transport import DataSourceError
 
 
@@ -17,13 +18,17 @@ def _lookup(name, acemap):
     words = text_words(name)
     if not words:
         return ()
-    entries = acemap.find_authors(name)
-    unique = {author.id: author for author in entries}
-    exact = [author for author in unique.values() if _matching_author_name(words, text_words(author.name))]
+    aliases = tuple(dict.fromkeys(full for full in AUTHOR_NAME_ALIASES.values()
+                                  if len(words) == 1 and text_words(full)[-1] == words[0]))
+    unique = {}
+    for term in (*aliases, name):
+        for author in acemap.find_authors(term):
+            unique.setdefault(author.id, author)
+    exact = [author for author in unique.values() if matching_author_name(words, text_words(author.name))]
     if exact:
         return tuple(exact)
     if len(words) == 1:
-        return tuple(author for author in unique.values() if words[0] in text_words(author.name))
+        return ()
 
     target = " ".join(words)
     ranked = [
@@ -36,9 +41,11 @@ def _lookup(name, acemap):
     return tuple(author for score, author in ranked if score >= max(0.78, best - 0.03))
 
 
-def _matching_author_name(first, second):
+def matching_author_name(first, second):
     if first == second:
         return True
+    if len(first) == 1:
+        return first[0] in second
     shorter, longer = sorted((first, second), key=len)
     return len(shorter) == 2 and len(longer) == 3 and len(longer[1]) == 1 and shorter == longer[::2]
 
@@ -61,7 +68,7 @@ def create_plan(intent: QueryIntent, acemap, choices: dict[str, str], *, semanti
         selected = choices.get(str(index))
         if selected and not any(author.id == selected for author in options):
             raise ValueError(f"作者选择不在「{mention.name}」的候选中")
-        if len(options) == 1:
+        if len(options) == 1 and matching_author_name(text_words(mention.name), text_words(options[0].name)):
             selected = options[0].id
         if not selected:
             if options:

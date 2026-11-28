@@ -224,6 +224,11 @@ def generate(question: str, evidence: EvidenceBundle, *, complete: Completion | 
             f"{claim.text} {' '.join(f'[{evidence_id}]' for evidence_id in claim.citation_ids)}"
             for claim in claims
         ]
+        covered = {snippet.paper_id for snippet in citations}
+        for entry in evidence.unavailable:
+            if entry.paper_id not in covered:
+                label = (paper_context or {}).get(entry.paper_id, {}).get("title", entry.paper_id)
+                passages.append(f"《{label}》暂缺可核验的摘要或正文。")
         text = rendered_prefix + "\n\n".join(passages)
     else:
         text = "所取得的原文证据不足以回答这个问题。"

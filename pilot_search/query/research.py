@@ -32,8 +32,9 @@ _VLA_EXPANSION = re.compile(
     r"(?<![A-Za-z0-9])vision[\s‐‑–—,-]+language[\s‐‑–—,-]+(?:and[\s‐‑–—,-]+)?action(?![A-Za-z0-9])", re.I,
 )
 CHINESE_AUTHOR_WORKS = re.compile(
-    r"(?:请\s*)?(?:给我|帮我(?:找|查)|找|查|列出|我想(?:找|要))\s*"
-    r"(?P<name>[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?(?:\s+[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?){1,3}"
+    r"(?:(?:请\s*)?(?:给我|帮我(?:找|查)|找|查|列出|我想(?:找|要))\s*)?"
+    r"(?P<cue>作者\s*(?:包含|包括|是|为|有)?\s*[:：]?\s*|由\s*)?"
+    r"(?P<name>[A-Za-z]+(?:[-'][A-Za-z]+)?(?:\s+(?:[A-Za-z]\.|[A-Za-z]+(?:[-'][A-Za-z]+)?)){0,3}"
     r"|[\u3400-\u9fff·・]{2,20}?)"
     r"\s*(?:的\s*)?(?:发表的\s*)?(?:论文|著作|文献)[。？?\s]*"
 )
@@ -55,6 +56,12 @@ class IntentDraft:
     notices: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class AuthorPublicationRequest:
+    name: str
+    explicit: bool
+
+
 def text_list(values, *, limit=2, length=180):
     if not isinstance(values, list):
         return ()
@@ -67,10 +74,22 @@ def optional_text(value, *, length=240):
     return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= length else None
 
 
-def author_name_hint(query):
-    """Identify a possible author-only request. Acemap must confirm the name."""
-    match = CHINESE_AUTHOR_WORKS.fullmatch(CHINESE_YEAR_BOUND.sub(" ", query.strip()))
-    return " ".join(match["name"].split()) if match else None
+def author_publication_request(query):
+    """Recognize author bibliography syntax, with or without a separate topic clause."""
+    dated = bool(CHINESE_YEAR_BOUND.search(query) or exact_year(query))
+    cleaned = CHINESE_EXACT_YEAR.sub(" ", CHINESE_YEAR_BOUND.sub(" ", query.strip()))
+    parts = re.split(r"[,，]", cleaned, maxsplit=1)
+    scoped = len(parts) == 2 and bool(explicit_topic(parts[0]))
+    if scoped:
+        cleaned = parts[1]
+    match = CHINESE_AUTHOR_WORKS.fullmatch(" ".join(re.split(r"[,，\s]+", cleaned.strip())))
+    if not match:
+        return None
+    name = match["name"]
+    explicit = bool(match["cue"] or author_alias(name))
+    if explicit or (name.isascii() and not explicit_topic(name) and (dated or " " in name)):
+        return AuthorPublicationRequest(name, explicit or scoped)
+    return None
 
 
 def author_alias(name):
@@ -115,7 +134,8 @@ def parse(text, complete=None, *, context=None):
         baseline = replace(baseline, topic=anchor[1])
     elif scope:
         baseline = replace(baseline, topic=scope)
-    if alias := author_alias(author_name_hint(query)):
+    request = author_publication_request(query)
+    if alias := author_alias(request.name) if request else None:
         return IntentDraft(replace(baseline, topic="", kind="author_works", authors=(AuthorMention("include", alias),)))
     if complete is None:
         return IntentDraft(baseline, notices=("未配置模型 API，使用先导规则解释查询。",))
