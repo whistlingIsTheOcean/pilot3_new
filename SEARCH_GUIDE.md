@@ -2,41 +2,19 @@
 
 ## 解压后启动
 
-**1. 在项目根目录打开 PowerShell。** 解压后进入能看到 `setup.ps1` 和 `requirements-research.txt` 的目录。Windows 首次安装需要 64 位 Python 3.13。已有 `.venv` 时，从第 2 步继续。期末版依赖也已装好时，直接启动服务。
-
-随包带齐 `.models/wheels` 时，复制下面的命令。离线安装细节见 [README](README.md#提交包解压后运行)。
+**1. 解压后，在能看到 `setup.ps1` 的目录打开 PowerShell。** 首次安装需要 Windows x64 和 64 位 Python 3.13。收到离线包后，复制下面的命令创建环境并验证本地模型和期末版依赖。此步无需联网。已装好期末版的 `.venv` 可以直接进入第 2 步。安装细节见 [README](README.md#提交包解压后运行)。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Research
 ```
 
-如果收到的是代码和模型文件，轮子不齐，可联网创建环境。下方先用随包 spaCy 模型轮子，缺少时从官方发布页下载。
-
-```powershell
-python -m venv .venv
-$projectPython = '.\.venv\Scripts\python.exe'
-& $projectPython -m pip install --index-url https://pypi.org/simple -r .\requirements-models.txt
-& $projectPython -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0+cpu'
-$spacyWheel = '.\.models\wheels\en_core_web_sm-3.8.0-py3-none-any.whl'
-if (-not (Test-Path -LiteralPath $spacyWheel)) {
-    $spacyWheel = 'https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl'
-}
-& $projectPython -m pip install --index-url https://pypi.org/simple $spacyWheel
-```
-
-**2. 安装期末版依赖。** 当前这步需要联网。要使用大模型生成问答，按 [README 的期末版配置](README.md#期末版论文助手) 配置 DeepSeek。
-
-```powershell
-& .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-research.txt
-```
-
-**3. 启动服务。** 如果旧服务已占用 `8011`，在它的终端按 `Ctrl+C` 后再执行。
+**2. 启动服务。** 如果旧服务已占用 `8011`，在它的终端按 `Ctrl+C` 后再执行。
 
 ```powershell
 & .\.venv\Scripts\python.exe -B -m pilot_search serve --port 8011
 ```
 
-**4. [点这里打开论文助手](http://127.0.0.1:8011/)。** 左侧适合直接搜索，右侧可继续搜索、指定关系或询问当前论文。两处共用结果栏。多轮示例在同一浏览器对话中逐条输入。可以直接跳到[从这些用例开始](#从这些用例开始)。在线检索需要访问 Acemap、SemOpenAlex 或 arXiv。
+**3. [点这里打开论文助手](http://127.0.0.1:8011/)。** 左侧适合直接搜索，右侧可继续搜索、指定关系或询问当前论文。两处共用结果栏。多轮示例在同一浏览器对话中逐条输入。可以直接跳到[从这些用例开始](#从这些用例开始)。在线检索需要访问 Acemap、SemOpenAlex 或 arXiv。生成式问答请按 [README](README.md#期末版论文助手) 配置自己的 DeepSeek 密钥。
 
 如果项目已配置官方 DeepSeek，但网页仍走模型故障回退，请检查启动终端是否继承了旧密钥。`PILOT_SEARCH_API_KEY` 的优先级高于项目的私有配置文件。要使用项目内的配置，在启动服务前先从当前 PowerShell 移除该覆盖。
 
@@ -82,8 +60,9 @@ Remove-Item Env:PILOT_SEARCH_API_KEY -ErrorAction SilentlyContinue
 |---|---|
 | 代码、文档、安装脚本、要求的结果及配套数据 | 随 ZIP 提交。 |
 | `.venv` | 解压后用接收方的 Python 创建。 |
-| `.models/wheels/` | 需要先导版离线安装时，随包提供 `requirements-models.txt` 对应的 Windows CPython 3.13 轮子，以及 CPU PyTorch、spaCy 模型轮子。期末版的 `requirements-research.txt` 依赖在第 2 步联网安装。 |
-| `.models/bart/`、`.models/encoder/` | 随包带本地 BART 和 BGE-small 权重，以复现原有功能。启用 BGE-M3 的提交包再带 `.models/bge-m3/`，其权重约 2.27 GB。 |
+| `.models/wheels/` | 离线包同时带 `requirements-models.txt`、`requirements-research-offline.txt` 对应的全部 Windows CPython 3.13 轮子，以及 CPU PyTorch 和 spaCy 模型轮子。`setup.ps1 -Research` 会一并安装。 |
+| `.models/bart/`、`.models/encoder/`、`.models/bge-m3/` | 本地 BART、BGE-small 和 BGE-M3 权重。 |
+| `.models/graph/pilot-2080/` | 可选的 SemOpenAlex 子图和 MetaPath2Vec 向量。使用方式见 [README](README.md#期末版论文助手)。 |
 
 在联网环境中也可按 [README 的模型准备步骤](README.md#模型与图谱数据) 备齐模型。DeepSeek 是在线接口，整包不包含它的模型权重。
 

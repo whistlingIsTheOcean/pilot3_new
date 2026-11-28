@@ -33,6 +33,19 @@ class RepositoryTests(unittest.TestCase):
             available.add((re.sub(r"[-_.]+", "-", name.lower()), version))
         self.assertLessEqual(expected, available)
 
+    def test_offline_research_lock_includes_all_direct_dependencies(self):
+        direct = (REPOSITORY / "requirements-research.txt").read_text(encoding="utf-8").splitlines()
+        current = (REPOSITORY / "requirements-research-offline.txt").read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(set(filter(None, direct)), set(current))
+
+    @unittest.skipUnless(any(WHEELHOUSE.glob("langgraph-*.whl")), "research wheels are included in the offline bundle")
+    def test_offline_wheelhouse_has_every_pinned_research_package(self):
+        locked = (REPOSITORY / "requirements-research-offline.txt").read_text(encoding="utf-8")
+        expected = {tuple(line.split("==")) for line in locked.splitlines() if line and not line.startswith("#")}
+        available = {(parts[0].replace("_", "-"), parts[1]) for wheel in WHEELHOUSE.glob("*.whl")
+                     if len(parts := wheel.stem.split("-")) >= 2}
+        self.assertLessEqual(expected, available)
+
     def test_assignment_requirements_are_present(self):
         requirements = (REPOSITORY / "pilot_project.md").read_text(encoding="utf-8")
         self.assertIn("# AI 3602 Pilot Project 期末项目先导作业", requirements)

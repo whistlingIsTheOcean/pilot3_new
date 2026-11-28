@@ -1,5 +1,6 @@
 param(
-    [string]$Python = "python"
+    [string]$Python = "python",
+    [switch]$Research
 )
 
 $ErrorActionPreference = "Stop"
@@ -51,14 +52,23 @@ try {
     Invoke-Step -Program $venvPython -Arguments @("-B", "-c", $compatibilityCheck)
 
     $pip = @("-m", "pip", "--isolated", "--disable-pip-version-check", "--no-input")
+    $requirements = @("-r", "requirements-models.txt")
+    if ($Research) {
+        $requirements += @("-r", "requirements-research-offline.txt")
+    }
     Invoke-Step -Program $venvPython -Arguments ($pip + @(
         "install", "--no-index", "--find-links", $wheelhouse, "--no-deps",
-        "--only-binary=:all:", "-r", "requirements-models.txt", $torchWheel, $spacyModel
-    ))
+        "--only-binary=:all:"
+    ) + $requirements + @($torchWheel, $spacyModel))
     Invoke-Step -Program $venvPython -Arguments ($pip + @("check"))
     Invoke-Step -Program $venvPython -Arguments @("-B", "-m", "scripts.verify_models")
 
-    Write-Host 'Ready. Run .\.venv\Scripts\python.exe -m pilot_search serve --port 8001'
+    if ($Research) {
+        Invoke-Step -Program $venvPython -Arguments @("-B", "-c", "import graphiti_core, relate; from pilot_search.workflow import ResearchService; ResearchService(); print('Research workflow: ready.')")
+        Write-Host 'Ready. Run .\.venv\Scripts\python.exe -m pilot_search serve --port 8011'
+    } else {
+        Write-Host 'Ready. Run .\.venv\Scripts\python.exe -m pilot_search serve --port 8001'
+    }
 } finally {
     Pop-Location
 }

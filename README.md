@@ -21,6 +21,13 @@
 
 如果 `.models/bge-m3/` 包含本地权重和分词器文件，期末版自动用 BGE-M3 的稠密向量召回缓存中的论文。BGE-M3 使用独立 SQLite 索引，缓存随检索增量更新，页面会显示实际参与召回的模型。需要切回原有 BGE-small 索引时，在启动前设置 `$env:PILOT_SEARCH_RECALL_MODEL = 'bge-small'`。BGE-small 仍用于候选文本相似度，交叉编码器由 `PILOT_SEARCH_RERANKER` 单独配置。 [模型和版本清单](scripts/retrieval_benchmark/models.json)
 
+要加载离线包中的可选 MetaPath2Vec 图向量和配套图快照，从项目根目录启动前设置以下变量。
+
+~~~powershell
+$env:PILOT_SEARCH_GRAPH_VECTORS = (Resolve-Path .\.models\graph\pilot-2080\topic\embeddings.json).Path
+$env:PILOT_SEARCH_GRAPH_SNAPSHOT = (Resolve-Path .\.models\graph\pilot-2080\graph.json).Path
+~~~
+
 期末版把搜索和聊天的原始输入、路由、执行计划及结果摘要写到用户目录的 `.pilot-search/query-log.jsonl`。设置 `PILOT_SEARCH_DATA` 时，日志与索引一起写到指定目录。给出明确年份范围的 VLA 检索先查 Acemap，缺少符合主题和日期的记录时补查 arXiv 预印本，页面会注明来源。
 
 推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
@@ -34,7 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 & .\.venv\Scripts\python.exe -m pilot_search serve --port 8001
 ~~~
 
-安装脚本用本机 Python 新建 `.venv`，从 `.models/wheels` 离线安装固定版本的全部依赖，并从提交包加载模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。
+安装脚本用本机 Python 新建 `.venv`，从 `.models/wheels` 离线安装固定版本的依赖，并从包内加载模型。结束前会验证 spaCy 日期抽取、BART 意图分类与 BGE 任务锚定。安装期末版时给 `setup.ps1` 加 `-Research`，安装 `requirements-research-offline.txt` 中的附加依赖，启动端口用 `8011`。具体命令见 [搜索指引](SEARCH_GUIDE.md#解压后启动)。若有多个 Python，可用 `-Python "C:\path\to\python.exe"` 指定 3.13 解释器。
 
 保持终端运行，在浏览器打开 [先导版](http://127.0.0.1:8001/pilot)。页面需要联网访问 Acemap 和 SemOpenAlex。用 `Ctrl+C` 停止服务，也可用 `--port` 改端口。
 
