@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from pilot_search.graph.expansion import Anchor, Expansion, GraphPath
 from pilot_search.graph.snapshot import GraphSnapshot
 from pilot_search.models import Paper, SearchPlan
+from pilot_search.planning.research import plan_terms
 from pilot_search.query.research import parse
 from pilot_search.retrieval import merge_candidates
 from pilot_search.workflow import ResearchService, interest_seeds
@@ -23,6 +24,7 @@ RECENT = Paper("b", "Multivariate Transformer forecasting", publication_date="20
 GRAPH_PAPER = Paper("https://semopenalex.org/work/W30", "Transformer reference",
                     publication_date="2024-06-01")
 PATH = GraphPath("https://semopenalex.org/work/W20", GRAPH_PAPER.id, "references")
+OPENVLA = Paper("openvla", "OpenVLA: An Open-Source Vision-Language-Action Model")
 
 
 class FakeAcemap:
@@ -31,6 +33,8 @@ class FakeAcemap:
 
     def search(self, query, limit, **filters):
         self.queries.append((query, filters))
+        if query == "OpenVLA":
+            return (OPENVLA, OLDER)
         if query == "Transformer multivariate series" or "years" in filters:
             return (RECENT,)
         return (OLDER, RECENT)
@@ -43,6 +47,11 @@ class FakeGraph:
         return (Anchor(paper, uri, query, 1),)
 
     def expand(self, anchors, relations):
+        if not anchors:
+            return Expansion()
+        if "cited_by" in relations:
+            return Expansion((GRAPH_PAPER,), (replace(PATH, anchor_id=anchors[0].work_uri,
+                                                       relation="cited_by", evidence_id=""),))
         return Expansion((GRAPH_PAPER,), (PATH,)) if "references" in relations else Expansion()
 
 
@@ -53,6 +62,12 @@ class ScriptedCompletion:
 
     def __call__(self, system, payload):
         if system.startswith("Paper search intent"):
+            if "OpenVLA" in payload["query"]:
+                return {"topic": "vision-language-action models", "kind": "paper_search",
+                        "conditions": ["follow-up or successor work to OpenVLA"]}
+            if "VLA" in payload["query"]:
+                return {"topic": "vision-language-action models", "kind": "paper_search",
+                        "conditions": ["recent VLA results"]}
             return {"topic": "Transformer forecasting", "method": "Transformer", "kind": "paper_search"}
         if system.startswith("Evidence-aware literature"):
             self.can_refine.append(payload["can_refine"])
@@ -74,6 +89,30 @@ class ResearchContractsTests(unittest.TestCase):
         })
         self.assertIsNone(draft.intent.method_hint)
         self.assertEqual(draft.intent.date_from, "2024-01-01")
+
+    def test_short_chinese_year_has_inclusive_bounds_without_model(self):
+        draft = parse("我想要VLA,24年以后的成果")
+        self.assertEqual(draft.intent.date_from, "2024-01-01")
+        self.assertIsNone(draft.intent.date_to)
+
+    def test_named_follow_up_keeps_the_citation_anchor(self):
+        draft = parse("OpenVLA的后续工作的VLA有哪些", lambda *_: {
+            "topic": "vision-language-action models", "conditions": ["follow-up or successor work to OpenVLA"],
+        })
+        self.assertEqual(draft.intent.topic, "OpenVLA")
+        self.assertEqual(draft.conditions, ())
+
+    def test_acronym_does_not_duplicate_an_expanded_query_or_method(self):
+        draft = parse("我想要VLA,24年以后的成果", lambda *_: {
+            "topic": "vision-language-action (VLA) models", "method": "VLA",
+            "terms": ["vision language action", "VLA"],
+        })
+        self.assertEqual(plan_terms(draft)[0], "vision-language-action models")
+
+    def test_explicit_evidence_condition_is_still_a_hard_requirement(self):
+        condition = "有缺失值鲁棒性实验"
+        draft = parse(f"找论文，必须{condition}", lambda *_: {"topic": "forecasting", "conditions": [condition]})
+        self.assertEqual(draft.conditions, (condition,))
 
     def test_provenance_merges_acemap_publication_and_graph_duplicate(self):
         online = replace(RECENT, doi="10.1000/example")
@@ -119,7 +158,7 @@ class LangGraphWorkflowTests(unittest.TestCase):
         run = self.service.search("Transformer forecasting after 2024")
         self.assertEqual(run.attempted_terms, ("Transformer forecasting", "Transformer multivariate series"))
         self.assertEqual(self.completion.can_refine, [True, False])
-        self.assertEqual(self.acemap.queries[0], ("Transformer forecasting", {}))
+        self.assertEqual(self.acemap.queries[0], ("Transformer forecasting", {"years": (2024, 9999)}))
         self.assertTrue(any("years" in filters for _, filters in self.acemap.queries))
         self.assertEqual(run.acemap_results, (RECENT,))
         self.assertEqual(run.multi_hop_results, (GRAPH_PAPER,))
@@ -141,6 +180,22 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertEqual(refined["parent_run_id"], first["run_id"])
         self.assertNotEqual(refined["run_id"], first["run_id"])
         self.assertEqual([paper["id"] for paper in refined["acemap_results"]], [RECENT.id])
+
+    def test_new_vla_requests_publish_results_without_forcing_evidence_qa(self):
+        session = ResearchSession(self.service)
+        payload = {"user_id": "a" * 32, "session_id": "b" * 32, "query": "Transformer forecasting"}
+        first = session.request("search", payload)["run"]
+        self.completion.action = {"action": "answer", "positions": []}
+        payload.update(query="我想要VLA,24年以后的成果", run_id=first["run_id"])
+        refreshed = session.request("chat", payload)
+        self.assertEqual(refreshed["run"]["plan"]["date_from"], "2024-01-01")
+        self.assertIn("篇多跳论文", refreshed["reply"])
+        self.assertNotIn("answer", refreshed)
+        payload.update(query="OpenVLA的后续工作的VLA有哪些", run_id=refreshed["run"]["run_id"])
+        later = session.request("chat", payload)
+        self.assertEqual(later["run"]["plan"]["queries"][0], "OpenVLA")
+        self.assertIn("cited_by", {path["relation"] for path in later["run"]["pool"]["paths"]})
+        self.assertNotIn("answer", later)
 
 
 if __name__ == "__main__":

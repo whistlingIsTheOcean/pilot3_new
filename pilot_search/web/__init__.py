@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from pilot_search.query import DEFAULT_ROUTER, DEFAULT_SLOTS
+from pilot_search.query.completion import thinking_mode
 from pilot_search.search import search
 from pilot_search.transport import DataSourceError
 
@@ -49,6 +50,9 @@ class SearchHandler(BaseHTTPRequestHandler):
             if self.path == "/api/search" and not isinstance(payload.get("query"), str):
                 raise ValueError("invalid query")
             choices = payload.get("author_choices", {})
+            thinking = payload.get("thinking", False)
+            if type(thinking) is not bool:
+                raise ValueError("invalid thinking setting")
             if not isinstance(choices, dict) or any(
                 not key.isdecimal() or not isinstance(value, str) for key, value in choices.items()
             ):
@@ -59,7 +63,8 @@ class SearchHandler(BaseHTTPRequestHandler):
 
         try:
             if self.path.startswith(research_prefix):
-                payload = self.server.research_session().request(self.path.removeprefix(research_prefix), payload)
+                with thinking_mode(thinking):
+                    payload = self.server.research_session().request(self.path.removeprefix(research_prefix), payload)
                 self._json(HTTPStatus.OK, payload)
                 return
             result = search(

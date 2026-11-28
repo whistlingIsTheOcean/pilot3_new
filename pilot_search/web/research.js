@@ -1,6 +1,9 @@
 const searchForm = document.querySelector("#search-form");
 const chatForm = document.querySelector("#chat-form");
 const personalized = document.querySelector("#personalized");
+const thinking = document.querySelector("#thinking");
+thinking.checked = localStorage.getItem("acemap-research-thinking") === "true";
+thinking.addEventListener("change", () => localStorage.setItem("acemap-research-thinking", thinking.checked));
 const status = document.querySelector("#status");
 const messages = document.querySelector("#messages");
 const authorChoices = document.querySelector("#author-choices");
@@ -45,7 +48,7 @@ async function request(action, options) {
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
       user_id: userId, session_id: sessionId, run_id: currentRun?.run_id,
-      personalized: personalized.checked, ...options,
+      personalized: personalized.checked, thinking: thinking.checked, ...options,
     }),
   });
   const result = await response.json();
@@ -87,7 +90,8 @@ function renderPaper(paper, run) {
     metadata.push("兴趣 PPR 提升");
   }
   if (metadata.length) item.append(element("p", metadata.join(" · "), "meta"));
-  const labels = {shared_author_topic: "同作者且同主题", shared_topic: "共享主题", references: "锚点论文的参考文献"};
+  const labels = {shared_author_topic: "同作者且同主题", shared_topic: "共享主题",
+    references: "锚点论文的参考文献", cited_by: "引用锚点论文"};
   for (const path of run.pool.paths.filter((path) => path.candidate_id === paper.id).slice(0, 3)) {
     const evidence = element("p", [path.evidence_id, labels[path.relation], path.label].filter(Boolean).join(" · "), "meta");
     evidence.append(" · ", linkedText(path.anchor_id, "锚点论文"));
@@ -167,7 +171,7 @@ function addMessage(text, role, citations = []) {
 async function execute(action, options) {
   if (pending) return;
   pending = true;
-  const controls = [searchForm.querySelector("button"), chatForm.querySelector("button"), newChat, personalized];
+  const controls = [searchForm.querySelector("button"), chatForm.querySelector("button"), newChat, personalized, thinking];
   for (const control of controls) control.disabled = true;
   status.textContent = action === "chat" ? "正在处理问题…" : "正在检索并核对证据…";
   try {

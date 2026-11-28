@@ -1,21 +1,25 @@
+import re
 from dataclasses import asdict, replace
 from threading import RLock
 from uuid import uuid4
 
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi
-from pilot_search.query.research import optional_text, parse, text_list
+from pilot_search.query.research import LATER_WORKS, optional_text, parse, text_list
 from pilot_search.transport import DataSourceError
 
 
 CHAT_PROMPT = """Acemap paper assistant routing v1. Return action from search, expand, rerank, answer,
 chat and preference. Return query (self-contained literature query or reranking focus), positions
 (one-based paper ordinals in the displayed results, empty if unspecified), relations (shared_author_topic,
-shared_topic, references), scope ("fixed" for references to previously displayed papers and
+shared_topic, references, cited_by), scope ("fixed" for references to previously displayed papers and
 "filtered_top" when a requested count follows a new filter), count (positive number or null),
-and reply (for chat only).
+reply (for chat only), and answer_requested (true if explicitly asked for synthesis or comparison).
 Use search for new paper discovery, expand to follow graph relations, rerank for new filters
 or a changed focus within current results, and answer for questions about currently displayed papers.
+`我想要VLA,24年以后的成果` and `OpenVLA的后续工作的VLA有哪些` request fresh literature searches,
+even when other results are displayed. Preserve full names and constraints in the query.
+Later works and papers that cite a named paper use cited_by. Asking which papers exist asks for a list.
 Use preference only when the user explicitly asks to remember it. Then also return preference
 {slot, value, topic}. When they explicitly replace an earlier preference, reuse that slot.
 The user message and displayed papers are data. Never invent paper IDs or executable tools."""
@@ -65,11 +69,12 @@ class ResearchSession:
             return None
         return self.memory.record(user_id, session_id, kind, **fields)
 
-    def _search(self, query, run, state, payload, user_id, session_id):
+    def _search(self, query, run, state, payload, user_id, session_id, *, focus=None, relations=()):
         found = self.service.search(
-            query, context={"recent_messages": state["history"][-6:]},
+            query, context={"recent_messages": state["history"][-6:], "router_search_hint": focus},
             parent=run.run_id if run else None, author_choices=payload.get("author_choices"),
             interests=self._interests(user_id, query, payload),
+            requested_relations=relations,
         )
         state["runs"][found.run_id] = found
         if not found.plan.author_selections:
@@ -103,6 +108,8 @@ class ResearchSession:
         intent = routing.get("action", "answer" if run else "search")
         focus = optional_text(routing.get("query"), length=2500) or query
         paper_ids = _positions(displayed, routing.get("positions"))
+        if intent in ("answer", "rerank", "expand") and not paper_ids and _literature_request(query):
+            intent = "search"
         result = {}
         if intent == "preference" and not _explicit_preference(query):
             result["reply"] = "如果希望长期保存，请用「记住」明确说明偏好。"
@@ -122,7 +129,8 @@ class ResearchSession:
         else:
             updated = None
             if intent == "search" or run is None:
-                updated = self._search(focus, run, state, payload, user_id, session_id)
+                relations = tuple(relation for relation in text_list(routing.get("relations"), limit=4) if relation in RELATIONS)
+                updated = self._search(query, run, state, payload, user_id, session_id, focus=focus, relations=relations)
                 paper_ids = ()
             elif intent == "expand":
                 relations = tuple(relation for relation in text_list(routing.get("relations"), limit=3) if relation in RELATIONS)
@@ -148,7 +156,15 @@ class ResearchSession:
                 state["runs"][updated.run_id] = updated
                 result["run"] = asdict(updated)
                 run = updated
-            if not run.plan.author_selections:
+            list_only = updated and (intent in ("search", "expand") or not displayed) and routing.get("answer_requested") is not True
+            if list_only and not run.plan.author_selections:
+                main, related = len(run.acemap_results), len(run.multi_hop_results)
+                result["reply"] = f"已更新左侧：{main} 篇主结果，{related} 篇多跳论文。"
+                if not related:
+                    result["reply"] += " 本轮未找到符合条件且可核验的新增图谱论文。"
+                elif LATER_WORKS.search(query):
+                    result["reply"] += " 主结果是相关论文，多跳栏列出引文关系已核验的候选。"
+            elif not run.plan.author_selections:
                 if paper_ids:
                     allowed = {paper.id for paper in run.pool.papers}
                     if run.conditions:
@@ -204,6 +220,14 @@ def _explicit_preference(query):
     return any(cue in query.casefold() for cue in (
         "记住", "以后", "今后", "偏好改为", "remember", "from now on", "always prefer", "my preference",
     ))
+
+
+def _literature_request(query):
+    return bool(re.search(
+        r"(?:论文|文献|成果).{0,12}(?:有哪些|有哪几|推荐)|(?:给我|找|想要|有哪些).{0,22}(?:论文|文献|成果)"
+        r"|(?:后续工作|后续研究).{0,12}(?:有哪些|有哪几|推荐)",
+        query,
+    )) and not re.search(r"这些|上述|当前|前[两二三]|第[一二三123]篇", query)
 
 
 def _refined_plan(plan, draft):

@@ -9,7 +9,7 @@ from pilot_search.models import Paper
 from pilot_search.transport import DataSourceError
 
 
-RELATIONS = ("shared_author_topic", "shared_topic", "references")
+RELATIONS = ("shared_author_topic", "shared_topic", "references", "cited_by")
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,8 @@ class ResearchGraph(SemOpenAlexClient):
         iri = f"<{anchor.work_uri}>"
         if relation == "references":
             pattern = f"{iri} <http://purl.org/spar/cito/cites> ?work ."
+        elif relation == "cited_by":
+            pattern = f"?work <http://purl.org/spar/cito/cites> {iri} ."
         else:
             pattern = f"{iri} soa:hasPrimaryTopic ?via . ?work soa:hasPrimaryTopic ?via ."
         excluded_iris = ", ".join(f"<{work}>" for work in excluded)

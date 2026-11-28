@@ -13,7 +13,7 @@ from pilot_search.planning.research import (
     AnchorCandidates, allowed_relations, combine_expansions, compile_plan, link,
     new_refinement_terms, plan_terms, refine,
 )
-from pilot_search.query.research import IntentDraft, parse
+from pilot_search.query.research import IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, parse
 from pilot_search.ranking import GraphEdge, RankingFocus, WorkingGraph, personalized_pagerank, rank
 from pilot_search.results.constraints import publication_order
 from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
@@ -98,10 +98,17 @@ class ResearchService:
         }
 
     def _discover_paths(self, state: DiscoveryState):
-        expansion = self.graph.expand(state["new_anchors"], ("shared_author_topic",))
+        text = state["draft"].intent.raw
+        follow_up = LATER_WORKS.search(text)
+        anchors = state["new_anchors"]
+        named = NAMED_CITATION_ANCHOR.search(text)
+        if named:
+            title_words = set(text_words(named[1]))
+            anchors = tuple(anchor for anchor in anchors if title_words.issubset(text_words(anchor.paper.title)))
+        expansion = self.graph.expand(anchors, ("cited_by",) if follow_up else ("shared_author_topic",))
         if self.embedding_index is not None:
             try:
-                vectors = self.embedding_index.neighbors((anchor.work_uri for anchor in state["new_anchors"]), 8)
+                vectors = self.embedding_index.neighbors((anchor.work_uri for anchor in anchors), 8)
                 structural = self.graph.structural_candidates(tuple(work for work, _ in vectors))
                 expansion = replace(expansion, structural_papers=structural)
             except DataSourceError:
@@ -125,7 +132,7 @@ class ResearchService:
         terms = new_refinement_terms(decision, state["draft"], state["attempted"]) if can_refine else ()
         return {"terms": terms, "decision": decision}
 
-    def search(self, text, *, context=None, author_choices=None, parent=None, interests=None):
+    def search(self, text, *, context=None, author_choices=None, parent=None, interests=None, requested_relations=()):
         draft = parse(text, self.complete, context=context)
         discovered = self.discover.invoke({"draft": draft, "terms": plan_terms(draft)})
         anchors = discovered["anchors"]
@@ -135,12 +142,31 @@ class ResearchService:
                 text, plan, anchors, CandidatePool((), {}), (), (), draft.conditions,
                 discovered["attempted"], parent, draft.notices + anchors.notices,
             )
-        relations = allowed_relations(discovered["decision"])
-        remaining_relations = tuple(relation for relation in relations if relation != "shared_author_topic")
-        expansion = combine_expansions(
-            discovered["evidence"], self.graph.expand(anchors.seeds[:3], remaining_relations),
-        )
+        follow_up = LATER_WORKS.search(text)
+        relations = ("cited_by",) if follow_up else allowed_relations(discovered["decision"], selected=requested_relations or None)
+        if follow_up:
+            expansion = discovered["evidence"]
+        else:
+            remaining_relations = tuple(relation for relation in relations if relation != "shared_author_topic")
+            expansion = combine_expansions(
+                discovered["evidence"], self.graph.expand(anchors.seeds[:3], remaining_relations),
+            )
         pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index)
+        if (plan.date_from or plan.date_to) and not pool.channels.get("semopenalex") and not follow_up:
+            online = {paper_id for channel, ids in pool.channels.items() if channel.startswith("acemap:") for paper_id in ids}
+            hits = tuple((paper, plan.queries[0]) for paper in pool.papers if paper.id in online)[:12]
+            try:
+                fresh = self.graph.link(hits, limit=4) if hits else ()
+            except DataSourceError:
+                fresh = ()
+            new_seeds = tuple(anchor for anchor in fresh if anchor.work_uri not in {seed.work_uri for seed in anchors.seeds})
+            if new_seeds:
+                extra = self.graph.expand(new_seeds, ("shared_author_topic", "cited_by"))
+                anchors = replace(anchors, seeds=anchors.seeds + new_seeds)
+                papers = {paper.id: paper for paper in pool.papers}
+                sources = {channel: tuple(papers[paper_id] for paper_id in ids) for channel, ids in pool.channels.items()}
+                sources["semopenalex"] += extra.papers
+                pool = merge_candidates(sources, pool.paths + extra.paths, plan, pool.notices + extra.notices)
         if self.local_index is not None:
             try:
                 self.local_index.remember(tuple(paper for paper in pool.papers if paper.abstract))
@@ -229,10 +255,14 @@ class ResearchService:
         main = tuple(paper for paper in ordered if paper.id in primary_ids)[:10]
         if preserve_main is not None:
             main = tuple(paper for paper in preserve_main if paper.id in {item.id for item in main})
+        main_ids = {paper.id for paper in main}
         related = tuple(
             paper for paper in ordered
-            if paper.id not in primary_ids and paper.id in pool.channels.get("semopenalex", ())
+            if paper.id not in main_ids and paper.id in pool.channels.get("semopenalex", ())
         )[:8]
+        if not related:
+            notices = (*notices, "本轮没有符合检索条件、且未在主结果中显示的图谱论文。" if anchors.seeds
+                       else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
         return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
                               attempted, parent, notices, main=main, related=related, interest_sources=interest_sources)
 
@@ -289,6 +319,8 @@ def working_graph(pool, anchors, snapshot=None):
         destination = node_by_paper.get(path.candidate_id, path.candidate_id)
         if path.relation == "references":
             edges.add(GraphEdge(path.anchor_id, destination))
+        elif path.relation == "cited_by":
+            edges.add(GraphEdge(destination, path.anchor_id))
         else:
             connect(path.anchor_id, path.topic_id)
             connect(path.topic_id, destination)

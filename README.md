@@ -11,7 +11,9 @@
 & .\.venv\Scripts\python.exe -m pilot_search serve --port 8011
 ~~~
 
-后端默认使用交大校内 DeepSeek V4 Flash（`deepseek-chat`）。模型密钥可通过项目根目录的 `campus-api.local.json` 随受限交付提供，也可一次设置在用户目录的 `.pilot-search/campus-api.local.json`。文件格式为 `{"api_key":"交付用密钥"}`，启动会自动读取。也支持用环境变量 `PILOT_SEARCH_API_KEY` 覆盖。该配置由后端读取并排除在 Git 之外。只有有权使用该令牌的接收人应收到含它的压缩包。
+后端默认使用 DeepSeek 官方 API（`deepseek-flash`）。项目根目录的 `campus-api.local.json` 可随指定接收人的提交包提供，启动自动读取。文件格式为 `{"api_key":"交付用密钥","base_url":"https://api.deepseek.com","model":"deepseek-flash"}`。后端也支持用 `PILOT_SEARCH_API_KEY` 覆盖。配置文件由后端读取，排除在 Git 和网页静态资源之外。网页默认关闭思考，打开「深度思考（High）」后以 `reasoning_effort=high` 处理当前搜索和聊天请求。Graphiti 独立执行记忆写入。
+
+右侧可输入「我想要 VLA，24 年以后的成果」，从 2024-01-01 起筛选主结果和多跳结果。输入「OpenVLA 的后续工作的 VLA 有哪些」会查找论文并沿 SemOpenAlex 的入向引用扩展。要求解释论文内容或比较结果时会另做证据问答。
 
 长期兴趣保存在用户目录的 `.pilot-search/memory.relate`，本地语义索引写入 `.pilot-search/papers.sqlite3`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
 

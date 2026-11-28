@@ -17,8 +17,19 @@ sort (relevance or latest),
 conditions (array of exact or faithful fine-grained evidence requirements),
 terms (up to two English lexical alternatives, without dates or author filter terms).
 Keep explicit methods in the topic and alternatives. Keep uncertainty about the task.
+For requests about later work based on a named paper or model, lead the topic with the original name
+(e.g. OpenVLA) so it can be linked to a citation anchor. Use broader topic terms as alternatives.
 March 2024 means March 1 through March 31. In this project "after 2024" includes
 January 1, 2024 and "before 2024" includes December 31, 2024. Never invent dates, author IDs or evidence."""
+
+CHINESE_YEAR_BOUND = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*年\s*(以后|之后|起|以前|之前)")
+LATER_WORKS = re.compile(r"后续(?:的)?(?:工作|论文|研究)|\b(?:follow[- ]up|papers citing)\b", re.I)
+NAMED_CITATION_ANCHOR = re.compile(r"([A-Za-z][A-Za-z0-9._-]{1,80})\s*(?:的\s*)?后续(?:的)?(?:工作|论文|研究)")
+BODY_REQUIREMENT = re.compile(
+    r"必须|务必|至少|只要.{0,20}(?:有|包含|实验|结果)|(?:包含|做过|报告过|提供).{0,24}(?:实验|消融|数据|代码|评测)"
+    r"|\b(?:must|need to|only papers (?:that|which)|include an? |reports? an? |with an? )\b",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -44,8 +55,18 @@ def optional_text(value, *, length=240):
 def parse(text, complete=None, *, context=None):
     query = normalize_query(text)
     baseline = analyze(query, slots="rules").intent
+    bounds = tuple((int(year) + (2000 if len(year) == 2 else 0), direction)
+                   for year, direction in CHINESE_YEAR_BOUND.findall(query))
+    lower = max((year for year, direction in bounds if direction in ("以后", "之后", "起")), default=None)
+    upper = min((year for year, direction in bounds if direction in ("以前", "之前")), default=None)
+    if lower is not None or upper is not None:
+        baseline = replace(baseline, date_from=f"{lower}-01-01" if lower else baseline.date_from,
+                           date_to=f"{upper}-12-31" if upper else baseline.date_to)
+    anchor = NAMED_CITATION_ANCHOR.search(query)
+    if anchor:
+        baseline = replace(baseline, topic=anchor[1])
     if complete is None:
-        return IntentDraft(baseline, notices=("未配置校内模型，使用先导规则解释查询。",))
+        return IntentDraft(baseline, notices=("未配置模型 API，使用先导规则解释查询。",))
     try:
         output = complete(DRAFT_PROMPT, {"query": query, "context": context or {}})
         start = baseline.date_from or _date_from_model(output.get("date_from"), query)
@@ -62,16 +83,24 @@ def parse(text, complete=None, *, context=None):
         )))
         intent = replace(
             baseline,
-            topic=optional_text(output.get("topic")) or ("" if kind == "author_works" else baseline.topic),
+            topic=anchor[1] if anchor else optional_text(output.get("topic")) or (
+                "" if kind == "author_works" else baseline.topic),
             kind=kind,
             date_from=start,
             date_to=end,
             authors=confirmed,
-            sort="latest" if baseline.sort == "latest" or output.get("sort") == "latest" else "relevance",
+            sort="latest" if baseline.sort == "latest" or (
+                output.get("sort") == "latest" and re.search(r"最新|最近|新近|按时间|newest|latest|most recent", query, re.I)
+            ) else "relevance",
             task=optional_text(output.get("task")) or baseline.task,
             method_hint=_method(output.get("method")) or baseline.method_hint,
         )
-        return IntentDraft(intent, text_list(output.get("terms")), text_list(output.get("conditions"), limit=4))
+        conditions = text_list(output.get("conditions"), limit=4) if BODY_REQUIREMENT.search(query) else ()
+        if LATER_WORKS.search(query):
+            conditions = tuple(condition for condition in conditions if not re.search(
+                r"后续|follow[- ]up|successor|cites?\b|building on", condition, re.I,
+            ))
+        return IntentDraft(intent, text_list(output.get("terms")), conditions)
     except (DataSourceError, AttributeError, ValueError, TypeError):
         return IntentDraft(baseline, notices=("模型未返回可校验的计划草案，使用先导规则。",))
 

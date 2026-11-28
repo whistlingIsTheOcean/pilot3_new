@@ -56,7 +56,7 @@ def _local_embedding_clients(encoder_path):
 
 
 async def open_graph(*, database=None, encoder_path=None):
-    from pilot_search.query.campus import campus_settings
+    from pilot_search.query.campus import DEEPSEEK_BASE_URL, campus_settings
 
     settings = campus_settings()
     if settings is None:
@@ -85,11 +85,12 @@ async def open_graph(*, database=None, encoder_path=None):
         database.parent.mkdir(parents=True, exist_ok=True)
     driver = RelateDriver(database)
     api_client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=40, max_retries=0)
+    output_mode = "json_object" if base_url.rstrip("/") == DEEPSEEK_BASE_URL else "json_schema"
     try:
         llm = OpenAIGenericClient(
             LLMConfig(api_key=api_key, model=model, small_model=model, base_url=base_url, temperature=0),
             client=api_client, max_tokens=1600,
-            structured_output_mode=os.environ.get("PILOT_SEARCH_GRAPHITI_OUTPUT", "json_schema"),
+            structured_output_mode=os.environ.get("PILOT_SEARCH_GRAPHITI_OUTPUT", output_mode),
         )
         graph = Graphiti(
             graph_driver=driver, llm_client=llm, embedder=embedder,
