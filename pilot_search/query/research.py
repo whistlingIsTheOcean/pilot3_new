@@ -17,12 +17,21 @@ sort (relevance or latest),
 conditions (array of exact or faithful fine-grained evidence requirements),
 terms (up to two English lexical alternatives, without dates or author filter terms).
 Keep explicit methods in the topic and alternatives. Keep uncertainty about the task.
+For a request for a person's publications, use author_works. Keep a Chinese name in mention
+and use its known publication name in name if it differs. A name and dates alone do not form a topic.
 For requests about later work based on a named paper or model, lead the topic with the original name
 (e.g. OpenVLA) so it can be linked to a citation anchor. Use broader topic terms as alternatives.
 March 2024 means March 1 through March 31. In this project "after 2024" includes
 January 1, 2024 and "before 2024" includes December 31, 2024. Never invent dates, author IDs or evidence."""
 
-CHINESE_YEAR_BOUND = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*年\s*(以后|之后|起|以前|之前)")
+CHINESE_YEAR_BOUND = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*年?\s*(以后|之后|起|以前|之前)")
+CHINESE_AUTHOR_WORKS = re.compile(
+    r"(?:请\s*)?(?:给我|帮我(?:找|查)|找|查|列出|我想(?:找|要))\s*"
+    r"(?P<name>[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?(?:\s+[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?){1,3}"
+    r"|[\u3400-\u9fff·・]{2,20}?)"
+    r"\s*(?:的\s*)?(?:发表的\s*)?(?:论文|著作|文献)[。？?\s]*"
+)
+AUTHOR_NAME_ALIASES = {"杰弗里辛顿": "Geoffrey E. Hinton"}
 LATER_WORKS = re.compile(r"后续(?:的)?(?:工作|论文|研究)|\b(?:follow[- ]up|papers citing)\b", re.I)
 NAMED_CITATION_ANCHOR = re.compile(r"([A-Za-z][A-Za-z0-9._-]{1,80})\s*(?:的\s*)?后续(?:的)?(?:工作|论文|研究)")
 BODY_REQUIREMENT = re.compile(
@@ -52,6 +61,16 @@ def optional_text(value, *, length=240):
     return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= length else None
 
 
+def author_name_hint(query):
+    """Identify a possible author-only request. Acemap must confirm the name."""
+    match = CHINESE_AUTHOR_WORKS.fullmatch(CHINESE_YEAR_BOUND.sub(" ", query.strip()))
+    return " ".join(match["name"].split()) if match else None
+
+
+def author_alias(name):
+    return AUTHOR_NAME_ALIASES.get(re.sub(r"[\s·・]", "", name or ""))
+
+
 def parse(text, complete=None, *, context=None):
     query = normalize_query(text)
     baseline = analyze(query, slots="rules").intent
@@ -65,6 +84,8 @@ def parse(text, complete=None, *, context=None):
     anchor = NAMED_CITATION_ANCHOR.search(query)
     if anchor:
         baseline = replace(baseline, topic=anchor[1])
+    if alias := author_alias(author_name_hint(query)):
+        return IntentDraft(replace(baseline, topic="", kind="author_works", authors=(AuthorMention("include", alias),)))
     if complete is None:
         return IntentDraft(baseline, notices=("未配置模型 API，使用先导规则解释查询。",))
     try:

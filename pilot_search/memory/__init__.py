@@ -10,11 +10,10 @@ from uuid import NAMESPACE_URL, uuid5
 _SOURCE = "pilot-search/memory/v1"
 _PENDING = f"{_SOURCE}/pending"
 _EXTRACTION = (
-    "Extract the explicit user action described in the structured record. "
-    "A favorite_added event bookmarks a paper; a favorite_removed event cancels the bookmark "
-    "without expressing dislike for the paper or topic. A preference_set event replaces the current "
+    "Extract the explicit preference described in the current structured record. "
+    "A preference_set event replaces the current "
     "recommendation preference only for its particular user, topic scope and slot. "
-    "Keep the exact paper title or ID, scope and stated preference value. "
+    "Keep the exact scope and stated preference value. "
     "IDs and provenance fields are metadata, and never actions or preferences."
 )
 
@@ -152,6 +151,7 @@ class GraphitiMemory:
                 timed = replace(timed, event_id=_stable_id("event", _json(timed._payload())))
             group = _group_id(event.user_id)
             episode_id = _stable_id("episode", event.user_id, timed.event_id)
+            needs_extraction = event.kind == "preference_set"
             episodes = await self._episodes(event.user_id)
             existing = next((episode for episode in episodes if episode.uuid == episode_id), None)
             if existing is not None:
@@ -163,20 +163,24 @@ class GraphitiMemory:
                 if existing.source_description == _SOURCE:
                     return stored
                 episode = existing
+                if not needs_extraction:
+                    # Complete an idempotent retry of a favorite from the old extraction path.
+                    episode.source_description = _SOURCE
+                    await self._graph.nodes.episode.save(episode)
             else:
                 episode = self._episode_factory(
                     uuid=episode_id, name=f"{event.kind}:{timed.event_id}", group_id=group,
                     content=_json(timed._payload()),
-                    source_description=_SOURCE if event.kind == "search" else _PENDING,
+                    source_description=_PENDING if needs_extraction else _SOURCE,
                     created_at=datetime.now(timezone.utc), valid_at=timed.occurred_at,
                 )
                 # Graphiti expects caller-supplied UUIDs to refer to an existing episode.
                 await self._graph.nodes.episode.save(episode)
-                if event.kind == "search":
-                    return timed
+            if not needs_extraction:
+                return timed
             prior = sorted(
                 (item for item in episodes if item.source_description == _SOURCE
-                 and not item.name.startswith("search:") and item.valid_at <= timed.occurred_at),
+                 and item.name.startswith("preference_set:") and item.valid_at <= timed.occurred_at),
                 key=lambda item: (item.valid_at, item.created_at, item.uuid),
             )[-3:]
             result = await self._graph.add_episode(

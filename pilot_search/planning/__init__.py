@@ -19,7 +19,7 @@ def _lookup(name, acemap):
         return ()
     entries = acemap.find_authors(name)
     unique = {author.id: author for author in entries}
-    exact = [author for author in unique.values() if text_words(author.name) == words]
+    exact = [author for author in unique.values() if _matching_author_name(words, text_words(author.name))]
     if exact:
         return tuple(exact)
     if len(words) == 1:
@@ -34,6 +34,13 @@ def _lookup(name, acemap):
     if best < 0.78:
         return ()
     return tuple(author for score, author in ranked if score >= max(0.78, best - 0.03))
+
+
+def _matching_author_name(first, second):
+    if first == second:
+        return True
+    shorter, longer = sorted((first, second), key=len)
+    return len(shorter) == 2 and len(longer) == 3 and len(longer[1]) == 1 and shorter == longer[::2]
 
 
 def _representative(acemap, author):

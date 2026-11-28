@@ -1,0 +1,54 @@
+const { strict: assert } = require("node:assert");
+const { readFileSync } = require("node:fs");
+const { test } = require("node:test");
+const { createContext, runInContext } = require("node:vm");
+
+test("a favorite click updates the star before saving and a failed removal restores it", async () => {
+  const node = () => ({
+    dataset: {}, attributes: {},
+    addEventListener(name, handler) { this[name] = handler; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+  });
+  const nodes = new Map();
+  const stars = [];
+  const storage = new Map();
+  const requests = [];
+  const context = createContext({
+    document: {
+      createElement: node,
+      querySelector(selector) {
+        if (!nodes.has(selector)) nodes.set(selector, node());
+        return nodes.get(selector);
+      },
+      querySelectorAll: () => stars,
+    },
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    crypto: require("node:crypto"),
+    fetch: (url, request) => new Promise(resolve => requests.push({ resolve, payload: JSON.parse(request.body) })),
+  });
+  runInContext(readFileSync("pilot_search/web/research.js", "utf8"), context);
+  const star = () => runInContext('favoriteButton({id:"paper"}, {run_id:"snapshot"})', context);
+  stars.push(star());
+  const add = stars[0].click();
+  assert.equal(stars[0].textContent, "★");
+  assert.equal(stars[0].disabled, true);
+  stars.push(star());
+  assert.equal(stars[1].textContent, "★");
+  await stars[1].click();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].payload.run_id, "snapshot");
+  requests[0].resolve({ ok: true, json: async () => ({ favorite: true }) });
+  await add;
+  assert.equal(storage.get("acemap-research-favorites"), '["paper"]');
+  assert.equal(stars[1].disabled, false);
+
+  const remove = stars[1].click();
+  assert.equal(stars[0].textContent, "☆");
+  assert.equal(requests[1].payload.enabled, false);
+  requests[1].resolve({ ok: false, json: async () => ({ error: "offline" }) });
+  await remove;
+  assert.equal(stars[0].textContent, "★");
+  assert.equal(stars[0].disabled, false);
+  assert.equal(storage.get("acemap-research-favorites"), '["paper"]');
+  assert.match(nodes.get("#status").textContent, /保存失败/);
+});

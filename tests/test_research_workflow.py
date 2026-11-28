@@ -5,10 +5,11 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from pilot_search.graph.expansion import Anchor, Expansion, GraphPath
 from pilot_search.graph.snapshot import GraphSnapshot
-from pilot_search.models import Paper, SearchPlan
+from pilot_search.models import AuthorOption, Paper, SearchPlan
 from pilot_search.planning.research import plan_terms
 from pilot_search.query.research import parse
 from pilot_search.retrieval import merge_candidates
@@ -177,6 +178,57 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertIn(cached, run.acemap_results)
         self.assertIn(RECENT, run.acemap_results)
         self.assertNotIn(OLDER, run.pool.papers)
+
+    def test_chinese_author_requests_require_verified_id_and_date_without_the_model(self):
+        for query, name, floor in (
+            ("给我Hongjie Fang2024年以后的论文", "Hongjie Fang", "2024-01-01"),
+            ("给我杰弗里辛顿2020以后的论文", "Geoffrey E. Hinton", "2020-01-01"),
+        ):
+            with self.subTest(query=query):
+                name_variant = name.replace(" E.", "")
+                self.acemap.find_authors = Mock(return_value=(
+                    AuthorOption("a1", name), AuthorOption("a2", name_variant),
+                ))
+                valid = replace(RECENT, author_ids=("a1",), publication_date=floor)
+                old = replace(OLDER, author_ids=("a1",), publication_date="2019-01-01")
+                wrong = replace(GRAPH_PAPER, author_ids=("a2",))
+                self.acemap.search = Mock(return_value=(valid, old, wrong))
+                self.service.complete = None
+                ambiguous = self.service.search(query)
+                self.assertEqual(ambiguous.acemap_results, ())
+                self.assertEqual({option.id for option in ambiguous.plan.author_selections[0].options}, {"a1", "a2"})
+                found = self.service.search(query, author_choices={"0": "a1"})
+                self.assertEqual(found.plan.queries, ("",))
+                self.assertEqual(found.plan.date_from, floor)
+                self.assertEqual(found.acemap_results, (valid,))
+                self.assertEqual(found.multi_hop_results, ())
+
+    def test_named_paper_and_multi_hop_ordinal_get_labeled_evidence(self):
+        run = self.service.search("Transformer forecasting")
+        octo = replace(RECENT, id="octo", title="Octo: Robot policy")
+        other = replace(OLDER, id="related", title="Open X-Embodiment")
+        run = replace(run, acemap_results=(octo,), multi_hop_results=(other,),
+                      pool=replace(run.pool, papers=(octo, other)))
+        session = ResearchSession(self.service)
+        payload = {"user_id": "a" * 32, "session_id": "b" * 32}
+        with patch.object(self.service, "search", return_value=run):
+            session.request("search", {**payload, "query": "Octo"})
+
+        def complete(prompt, payload):
+            if not prompt.startswith("Evidence answer protocol"):
+                self.fail("The explicit pane positions should route without a model guess")
+            self.assertEqual(payload["papers"], [
+                {"paper_id": octo.id, "title": octo.title, "pane": "primary", "position": 1},
+                {"paper_id": other.id, "title": other.title, "pane": "multi_hop", "position": 1},
+            ])
+            return {"claims": [{"text": item["text"], "citation_ids": [item["evidence_id"]]}
+                               for item in payload["evidence"] if item["source_kind"] == "abstract"]}
+
+        self.service.complete = complete
+        result = session.request("chat", {**payload, "run_id": run.run_id,
+                                          "query": "Octo和多跳搜索第一篇各解决了什么问题"})
+        self.assertEqual({snippet["paper_id"] for snippet in result["answer"]["citations"]}, {octo.id, other.id})
+        self.assertNotIn("run", result)
 
     def test_chat_reads_existing_run_without_changing_order_and_can_filter_in_a_new_run(self):
         session = ResearchSession(self.service)

@@ -4,10 +4,10 @@ from uuid import uuid4
 
 from pilot_search.acemap import AcemapClient
 from pilot_search.answer import generate
-from pilot_search.evidence import check_conditions, get_paper_evidence
+from pilot_search.evidence import EvidenceBundle, check_conditions, get_paper_evidence
 from pilot_search.graph.expansion import Anchor, Expansion, ResearchGraph
 from pilot_search.identity import normalize_doi, text_words
-from pilot_search.models import SearchPlan
+from pilot_search.models import AuthorMention, SearchPlan
 from pilot_search.query.experiments import ModelUnavailable
 from pilot_search.planning.research import (
     AnchorCandidates, allowed_relations, combine_expansions, compile_plan, link,
@@ -16,7 +16,7 @@ from pilot_search.planning.research import (
 from pilot_search.planning.paper_relations import (
     has_topic_phrase, papers_mentioning_anchor, resolve_paper, same_author_papers, same_work, version_title,
 )
-from pilot_search.query.research import IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, parse
+from pilot_search.query.research import IntentDraft, LATER_WORKS, NAMED_CITATION_ANCHOR, author_name_hint, parse
 from pilot_search.ranking import GraphEdge, RankingFocus, WorkingGraph, personalized_pagerank, rank
 from pilot_search.results.constraints import publication_order, publication_span
 from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
@@ -138,6 +138,19 @@ class ResearchService:
 
     def search(self, text, *, context=None, author_choices=None, parent=None, interests=None, requested_relations=()):
         draft = parse(text, self.complete, context=context)
+        name = author_name_hint(text)
+        author = next((mention for mention in draft.intent.authors if mention.role == "include"), None)
+        if (name and name.isascii() and not draft.intent.authors and not draft.intent.method_hint
+                and any(text_words(option.name) == text_words(name) for option in self.acemap.find_authors(name))):
+            author = AuthorMention("include", name)
+        if name and author and (draft.intent.kind == "author_works" or text_words(author.name) == text_words(name)):
+            intent = replace(draft.intent, topic="", task=None, method_hint=None, kind="author_works",
+                             authors=(author,))
+            anchors = AnchorCandidates()
+            plan = compile_plan(IntentDraft(intent), anchors, {}, self.acemap, author_choices or {})
+            pool = retrieve(self.acemap, plan, Expansion()) if not plan.author_selections else CandidatePool((), {})
+            return self._rank_run(text, plan, anchors, pool, draft.conditions, (), parent,
+                                  self.setup_notices + draft.notices, interests, report_empty_paths=False)
         discovered = self.discover.invoke({"draft": draft, "terms": plan_terms(draft)})
         anchors = discovered["anchors"]
         plan = compile_plan(draft, anchors, discovered["decision"], self.acemap, author_choices or {})
@@ -260,16 +273,27 @@ class ResearchService:
         if paper_ids and any(paper_id not in papers for paper_id in paper_ids):
             raise ValueError("回答范围必须属于当前结果快照。")
         selected = tuple(papers[paper_id] for paper_id in paper_ids) if paper_ids else run.acemap_results + run.multi_hop_results
+        paper_context = {paper.id: {"title": paper.title} for paper in selected[:5]}
+        for pane, displayed in (("primary", run.acemap_results), ("multi_hop", run.multi_hop_results)):
+            for position, paper in enumerate(displayed, 1):
+                if paper.id in paper_context:
+                    paper_context[paper.id].update(pane=pane, position=position)
         evidence = get_paper_evidence(selected[:5], question)
-        answer = generate(question, evidence, complete=self.complete)
+        answer = generate(question, evidence, complete=self.complete, paper_context=paper_context)
         if answer.refinement and self.fetch_content is not None:
             requested = set(answer.refinement.paper_ids)
             related = tuple(paper for paper in selected if not requested or paper.id in requested)[:3]
-            evidence = get_paper_evidence(
+            extra = get_paper_evidence(
                 selected[:5], answer.refinement.query,
                 fetch_content=lambda paper: self.fetch_content(paper) if paper in related else (),
             )
-            answer = generate(question, evidence, complete=self.complete)
+            combined = EvidenceBundle(evidence.paper_ids, tuple(dict.fromkeys((*evidence.snippets, *extra.snippets))),
+                                      extra.unavailable)
+            if combined.snippets != evidence.snippets:
+                refined = generate(question, combined, complete=self.complete, paper_context=paper_context)
+                if ({snippet.paper_id for snippet in refined.citations} >= {snippet.paper_id for snippet in answer.citations}
+                        and (not refined.extractive or answer.extractive)):
+                    answer = refined
         return answer
 
     def _rank_run(self, text, plan, anchors, pool, conditions, attempted, parent, notices, interests, *,

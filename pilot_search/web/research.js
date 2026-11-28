@@ -11,6 +11,7 @@ const newChat = document.querySelector("#new-chat");
 const userId = localStorage.getItem("acemap-research-user") || newId();
 localStorage.setItem("acemap-research-user", userId);
 const favorites = new Set(JSON.parse(localStorage.getItem("acemap-research-favorites") || "[]"));
+const savingFavorites = new Map();
 let sessionId = newId();
 let currentRun = null;
 let pending = false;
@@ -56,34 +57,58 @@ async function request(action, options) {
   return result;
 }
 
-function renderPaper(paper, run) {
-  const item = element("li");
-  const row = element("div", null, "paper");
+function showFavorite(button) {
+  const key = button.dataset.favoriteKey;
+  const saving = savingFavorites.has(key);
+  const enabled = savingFavorites.get(key) ?? favorites.has(key);
+  button.textContent = enabled ? "★" : "☆";
+  button.setAttribute("aria-pressed", enabled);
+  button.setAttribute("aria-busy", saving);
+  button.title = saving ? "正在保存收藏状态" : (enabled ? "取消收藏" : "收藏");
+  button.disabled = saving;
+}
+
+function refreshFavorites(key) {
+  for (const button of document.querySelectorAll("button[data-favorite-key]")) {
+    if (button.dataset.favoriteKey === key) showFavorite(button);
+  }
+}
+
+function favoriteButton(paper, run) {
   const favorite = element("button", null, "secondary");
   const favoriteKey = paper.doi ? "doi:" + paper.doi.toLowerCase() : paper.id;
-  const showFavorite = () => {
-    favorite.textContent = favorites.has(favoriteKey) ? "★" : "☆";
-    favorite.setAttribute("aria-pressed", favorites.has(favoriteKey));
-  };
-  showFavorite();
+  favorite.dataset.favoriteKey = favoriteKey;
+  showFavorite(favorite);
   favorite.type = "button";
   favorite.setAttribute("aria-label", "收藏或取消收藏");
   favorite.addEventListener("click", async () => {
-    favorite.disabled = true;
+    if (savingFavorites.has(favoriteKey)) return;
     const enabled = !favorites.has(favoriteKey);
+    savingFavorites.set(favoriteKey, enabled);
+    refreshFavorites(favoriteKey);
     try {
       await request("favorite", {run_id: run.run_id, paper_id: paper.id, enabled, event_id: newId()});
       if (enabled) favorites.add(favoriteKey);
       else favorites.delete(favoriteKey);
-      localStorage.setItem("acemap-research-favorites", JSON.stringify([...favorites]));
-      showFavorite();
+      try {
+        localStorage.setItem("acemap-research-favorites", JSON.stringify([...favorites]));
+      } catch {
+        status.textContent = "收藏状态已保存，浏览器未能缓存星标。";
+      }
     } catch (error) {
-      status.textContent = error.message;
+      status.textContent = `收藏状态保存失败。${error.message}`;
     } finally {
-      favorite.disabled = false;
+      savingFavorites.delete(favoriteKey);
+      refreshFavorites(favoriteKey);
     }
   });
-  row.append(linkedText(paper.url, paper.title), favorite);
+  return favorite;
+}
+
+function renderPaper(paper, run) {
+  const item = element("li");
+  const row = element("div", null, "paper");
+  row.append(linkedText(paper.url, paper.title), favoriteButton(paper, run));
   item.append(row);
   const metadata = [paper.publication_date, paper.authors.slice(0, 4).join("、")].filter(Boolean);
   if (run.ranking.some((entry) => entry.candidate_id === paper.id && entry.interest_boost > 0)) {

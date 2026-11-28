@@ -187,6 +187,24 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(answer.citations[0].paper_id, "a")
         self.assertTrue(answer.missing_evidence)
 
+    def test_model_rejection_preserves_labeled_source_excerpt(self):
+        evidence = get_paper_evidence((paper("a", "The method transfers across robots."),), "What does it solve?")
+
+        def complete(system, payload):
+            if system.startswith("Evidence answer protocol"):
+                self.assertEqual(payload["papers"], [
+                    {"paper_id": "a", "title": "Robot learning", "pane": "multi_hop", "position": 1},
+                ])
+                return {"claims": [{"text": "It works on every robot.",
+                                    "citation_ids": [payload["evidence"][0]["evidence_id"]]}]}
+            return {"verdicts": [{"check_id": 0, "supported": False}]}
+
+        answer = generate("多跳栏第一篇解决什么问题？", evidence, complete=complete,
+                          paper_context={"a": {"title": "Robot learning", "pane": "multi_hop", "position": 1}})
+        self.assertTrue(answer.extractive)
+        self.assertIn("The method transfers across robots.", answer.text)
+        self.assertNotIn("every robot", answer.text)
+
 
 if __name__ == "__main__":
     unittest.main()

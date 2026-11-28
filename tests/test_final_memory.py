@@ -74,8 +74,8 @@ class MemoryTest(unittest.IsolatedAsyncioTestCase):
         restored = await self.memory.read_interests("alice", as_of=add_again.occurred_at)
         self.assertEqual(restored.favorites[0].session_id, add_again.session_id)
         self.assertEqual(len(await self.memory.read_history("bob")), 1)
-        self.assertNotEqual(self.graph.calls[0]["group_id"], self.graph.calls[2]["group_id"])
-        self.assertNotIn(self.graph.calls[1]["uuid"], self.graph.calls[3]["previous_episode_uuids"])
+        self.assertEqual(len({episode.group_id for episode in self.graph.records.values()}), 2)
+        self.assertEqual(self.graph.calls, [])
 
     async def test_preference_replacement_and_scope(self):
         initial = preference("forecasting", "lightweight models", 8, "concept:efficient")
@@ -97,7 +97,7 @@ class MemoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.memory.read_interests("bob", "forecasting")).seeds, {})
 
     async def test_idempotence_when_retried_concurrently_or_after_ingestion_failure(self):
-        event = replace(favorite("favorite_added", 8, event_id="stable-key"), occurred_at=None)
+        event = replace(preference(None, "lightweight models", 8), event_id="stable-key", occurred_at=None)
         self.graph.fail = True
         with self.assertRaises(OSError):
             await self.memory.write_event(event)
@@ -111,7 +111,7 @@ class MemoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.graph.calls), 2)
         self.assertEqual(self.graph.calls[0]["uuid"], self.graph.calls[1]["uuid"])
         with self.assertRaisesRegex(ValueError, "already in use"):
-            await self.memory.write_event(replace(event, paper_id="work:another"))
+            await self.memory.write_event(replace(event, value="accuracy"))
         self.assertEqual(len(self.graph.calls), 2)
 
     async def test_search_is_recorded_without_model_calls_or_interest_seeds(self):
@@ -124,8 +124,24 @@ class MemoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state.history, (recorded,))
         self.assertEqual(state.seeds, {})
         self.assertEqual(state.preferences, ())
-        await self.memory.write_event(favorite("favorite_added", 8))
+        bookmark = favorite("favorite_added", 8, event_id="bookmark-1")
+        self.graph.fail = True
+        saved = await self.memory.write_event(bookmark)
+        self.assertEqual(await self.memory.write_event(bookmark), saved)
+        self.assertEqual(self.graph.calls, [])
+        self.graph.fail = False
+        await self.memory.write_event(preference(None, "lightweight", 9))
         self.assertEqual(self.graph.calls[0]["previous_episode_uuids"], [])
+
+    async def test_retry_completes_pending_bookmark_from_the_previous_write_path(self):
+        event = favorite("favorite_added", 8, event_id="old-bookmark")
+        saved = await self.memory.write_event(event)
+        episode = next(iter(self.graph.records.values()))
+        episode.source_description += "/pending"
+        self.assertEqual(await self.memory.read_history("alice"), ())
+        self.assertEqual(await self.memory.write_event(event), saved)
+        self.assertEqual((await self.memory.read_interests("alice")).favorites, (saved,))
+        self.assertEqual(self.graph.calls, [])
 
 
 @unittest.skipUnless(find_spec("graphiti_core") and find_spec("relate"), "Graphiti Relate is optional")
@@ -178,6 +194,7 @@ class RelateIntegrationTest(unittest.IsolatedAsyncioTestCase):
                 await memory._graph.build_indices_and_constraints()
                 add = await memory.write_event(favorite("favorite_added", 8))
                 cancel = await memory.write_event(favorite("favorite_removed", 9))
+                self.assertEqual(llm.calls, 0)
                 old_preference = await memory.write_event(preference("forecasting", "lightweight models", 10))
                 new_preference = await memory.write_event(preference("forecasting", "predictive accuracy", 11))
                 self.assertGreater(llm.calls, 0)
