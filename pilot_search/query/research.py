@@ -25,6 +25,12 @@ March 2024 means March 1 through March 31. In this project "after 2024" includes
 January 1, 2024 and "before 2024" includes December 31, 2024. Never invent dates, author IDs or evidence."""
 
 CHINESE_YEAR_BOUND = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*年?\s*(以后|之后|起|以前|之前)")
+CHINESE_EXACT_YEAR = re.compile(r"(?<!\d)(20\d{2})\s*年(?!\s*(?:以后|之后|起|以前|之前|\d{1,2}\s*月))|[,，]\s*(20\d{2})\s*$")
+VLA_TOPIC = "vision-language-action"
+_VLA_ACRONYM = re.compile(r"(?<![A-Za-z0-9_-])vla(?![A-Za-z0-9_-])", re.I)
+_VLA_EXPANSION = re.compile(
+    r"(?<![A-Za-z0-9])vision[\s‐‑–—,-]+language[\s‐‑–—,-]+(?:and[\s‐‑–—,-]+)?action(?![A-Za-z0-9])", re.I,
+)
 CHINESE_AUTHOR_WORKS = re.compile(
     r"(?:请\s*)?(?:给我|帮我(?:找|查)|找|查|列出|我想(?:找|要))\s*"
     r"(?P<name>[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?(?:\s+[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?){1,3}"
@@ -71,6 +77,26 @@ def author_alias(name):
     return AUTHOR_NAME_ALIASES.get(re.sub(r"[\s·・]", "", name or ""))
 
 
+def explicit_topic(query):
+    if _VLA_EXPANSION.search(query) or _VLA_ACRONYM.search(query):
+        return VLA_TOPIC
+    return None
+
+
+def exact_year(query):
+    match = CHINESE_EXACT_YEAR.search(query)
+    return (match[1] or match[2]) if match else None
+
+
+def paper_matches_topic(paper, scope):
+    if scope != VLA_TOPIC:
+        return True
+    prose = f"{paper.title} {paper.abstract or ''}"
+    return bool(_VLA_EXPANSION.search(prose) or (
+        _VLA_ACRONYM.search(prose) and re.search(r"\brobot(?:ic|ics|s)?\b", prose, re.I)
+    ))
+
+
 def parse(text, complete=None, *, context=None):
     query = normalize_query(text)
     baseline = analyze(query, slots="rules").intent
@@ -78,12 +104,17 @@ def parse(text, complete=None, *, context=None):
                    for year, direction in CHINESE_YEAR_BOUND.findall(query))
     lower = max((year for year, direction in bounds if direction in ("以后", "之后", "起")), default=None)
     upper = min((year for year, direction in bounds if direction in ("以前", "之前")), default=None)
+    if year := exact_year(query):
+        baseline = replace(baseline, date_from=f"{year}-01-01", date_to=f"{year}-12-31")
     if lower is not None or upper is not None:
         baseline = replace(baseline, date_from=f"{lower}-01-01" if lower else baseline.date_from,
                            date_to=f"{upper}-12-31" if upper else baseline.date_to)
     anchor = NAMED_CITATION_ANCHOR.search(query)
+    scope = explicit_topic(query)
     if anchor:
         baseline = replace(baseline, topic=anchor[1])
+    elif scope:
+        baseline = replace(baseline, topic=scope)
     if alias := author_alias(author_name_hint(query)):
         return IntentDraft(replace(baseline, topic="", kind="author_works", authors=(AuthorMention("include", alias),)))
     if complete is None:

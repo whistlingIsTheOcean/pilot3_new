@@ -56,12 +56,13 @@ class SearchRun:
 class ResearchService:
     def __init__(
         self, *, acemap=None, graph=None, complete=None, local_index=None, semantic_rank=None,
-        embedding_index=None, graph_snapshot=None, fetch_content=None, setup_notices=(),
+        embedding_index=None, graph_snapshot=None, fetch_content=None, setup_notices=(), arxiv=None,
     ):
         self.acemap = acemap or AcemapClient()
         self.graph = graph or ResearchGraph()
         self.complete = complete
         self.local_index = local_index
+        self.arxiv = arxiv
         self.semantic_rank = semantic_rank
         self.embedding_index = embedding_index
         self.graph_snapshot = graph_snapshot
@@ -168,7 +169,7 @@ class ResearchService:
             expansion = combine_expansions(
                 discovered["evidence"], self.graph.expand(anchors.seeds[:3], remaining_relations),
             )
-        pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index)
+        pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index, arxiv=self.arxiv)
         if (plan.date_from or plan.date_to) and not pool.channels.get("semopenalex") and not follow_up:
             online = {paper_id for channel, ids in pool.channels.items() if channel.startswith("acemap:") for paper_id in ids}
             hits = tuple((paper, plan.queries[0]) for paper in pool.papers if paper.id in online)[:12]

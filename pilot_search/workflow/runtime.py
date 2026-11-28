@@ -9,9 +9,11 @@ from pilot_search.graph.snapshot import GraphSnapshot
 from pilot_search.query.completion import JsonCompletion
 from pilot_search.query.experiments import ModelUnavailable, encode
 from pilot_search.ranking import GraphEmbeddingIndex
+from pilot_search.retrieval.arxiv import ArxivClient
 from pilot_search.retrieval.vectors import LocalCrossEncoder, open_paper_index
 from pilot_search.transport import DataSourceError
 from pilot_search.workflow import ResearchService
+from pilot_search.workflow.query_log import QueryLog
 from pilot_search.workflow.session import ResearchSession
 
 
@@ -129,6 +131,7 @@ def create_research_session():
         graph_snapshot=snapshot,
         fetch_content=fetch_open_access,
         setup_notices=tuple(notices),
+        arxiv=ArxivClient(),
     )
     memory = MemoryRuntime() if complete and os.environ.get("PILOT_SEARCH_MEMORY", "1") != "0" else None
-    return ResearchSession(service, memory=memory)
+    return ResearchSession(service, memory=memory, query_log=QueryLog(storage / "query-log.jsonl"))

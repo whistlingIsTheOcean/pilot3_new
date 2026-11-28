@@ -111,6 +111,7 @@ function renderPaper(paper, run) {
   row.append(linkedText(paper.url, paper.title), favoriteButton(paper, run));
   item.append(row);
   const metadata = [paper.publication_date, paper.authors.slice(0, 4).join("、")].filter(Boolean);
+  if (run.pool.channels.arxiv?.includes(paper.id)) metadata.push("arXiv 预印本");
   if (run.ranking.some((entry) => entry.candidate_id === paper.id && entry.interest_boost > 0)) {
     metadata.push("兴趣 PPR 提升");
   }
@@ -144,6 +145,7 @@ function renderRun(run) {
   plan.hidden = false;
   plan.querySelector("p").textContent = [
     run.plan.queries.filter(Boolean).join(" / "),
+    run.plan.topic_scope,
     run.plan.date_from || run.plan.date_to ? [run.plan.date_from || "不限", run.plan.date_to || "不限"].join(" 至 ") : null,
     "在线锚点查询 " + run.attempted_terms.filter(Boolean).join(" / "),
     run.ranking.length ? [

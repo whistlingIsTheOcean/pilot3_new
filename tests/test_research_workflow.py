@@ -2,6 +2,7 @@ import importlib.util
 import json
 import unittest
 from dataclasses import replace
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -13,7 +14,9 @@ from pilot_search.models import AuthorOption, Paper, SearchPlan
 from pilot_search.planning.research import plan_terms
 from pilot_search.query.research import parse
 from pilot_search.retrieval import merge_candidates
+from pilot_search.retrieval.arxiv import ArxivClient
 from pilot_search.workflow import ResearchService, interest_seeds
+from pilot_search.workflow.query_log import QueryLog
 from pilot_search.workflow.session import ResearchSession
 
 
@@ -26,6 +29,9 @@ GRAPH_PAPER = Paper("https://semopenalex.org/work/W30", "Transformer reference",
                     publication_date="2024-06-01")
 PATH = GraphPath("https://semopenalex.org/work/W20", GRAPH_PAPER.id, "references")
 OPENVLA = Paper("openvla", "OpenVLA: An Open-Source Vision-Language-Action Model", publication_date="2024-06-13")
+VLA_PAPER = Paper("vla-2026", "Vision-Language-Action Model for Robot Control", publication_date="2026-06-01",
+                  abstract="We train a vision-language-action robot policy.")
+EDUCATION = Paper("education-2026", "VLA in virtual language assessment", publication_date="2026-05-01")
 
 
 class FakeAcemap:
@@ -36,6 +42,8 @@ class FakeAcemap:
         self.queries.append((query, filters))
         if query == "OpenVLA":
             return (OPENVLA, OLDER)
+        if "vision-language-action" in query or "vision language action" in query:
+            return (OPENVLA, EDUCATION)
         if query == "Transformer multivariate series" or "years" in filters:
             return (RECENT,)
         return (OLDER, RECENT)
@@ -43,6 +51,8 @@ class FakeAcemap:
 
 class FakeGraph:
     def link(self, hits, limit):
+        if not hits:
+            return ()
         paper, query = hits[0]
         uri = "https://semopenalex.org/work/W20" if paper == RECENT else "https://semopenalex.org/work/W10"
         return (Anchor(paper, uri, query, 1),)
@@ -86,6 +96,19 @@ class ScriptedCompletion:
 
 
 class ResearchContractsTests(unittest.TestCase):
+    def test_arxiv_atom_preprints_preserve_the_original_publication_date(self):
+        feed = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+          <id>https://arxiv.org/abs/2603.01234v2</id><title> A VLA
+          method </title><published>2026-03-01T00:00:00Z</published><updated>2026-04-01T00:00:00Z</updated>
+          <summary>Robot policy.</summary><author><name>A. Author</name></author>
+        </entry></feed>"""
+        with patch("pilot_search.retrieval.arxiv.urlopen", return_value=BytesIO(feed)) as request:
+            paper, = ArxivClient().search("vision-language-action", "2026-01-01", "2026-12-31")
+        self.assertEqual((paper.id, paper.title, paper.doi, paper.publication_date, paper.abstract), (
+            "arxiv:2603.01234", "A VLA method", "10.48550/arxiv.2603.01234", "2026-03-01", "Robot policy.",
+        ))
+        self.assertIn("202601010000", request.call_args.args[0].full_url)
+
     def test_rejects_web_as_a_method_and_preserves_inclusive_rule_date(self):
         draft = parse("Transformer papers after 2024", lambda *_: {
             "method": "web", "date_from": "2025-01-01", "topic": "transformer"
@@ -262,6 +285,32 @@ class LangGraphWorkflowTests(unittest.TestCase):
         self.assertEqual(later["run"]["acemap_results"][0]["title"], OPENVLA.title)
         self.assertIn("cited_by", {path["relation"] for path in later["run"]["pool"]["paths"]})
         self.assertNotIn("answer", later)
+
+    def test_vla_year_and_topic_corrections_requery_and_log_the_executed_route(self):
+        self.completion.action = {"action": "answer", "positions": [1], "answer_requested": True}
+        self.service.arxiv = SimpleNamespace(search=Mock(return_value=(VLA_PAPER, EDUCATION, OPENVLA)))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "query-log.jsonl"
+            session = ResearchSession(self.service, query_log=QueryLog(path))
+            payload = {"user_id": "a" * 32, "session_id": "b" * 32}
+            queries = (
+                "给我2026年的vla领域论文",
+                "是vision language action这个vla领域，2026",
+                "是vision language action这个vla领域，我要2026年的论文",
+            )
+            for query in queries:
+                result = session.request("chat", {**payload, "query": query})
+                self.assertNotIn("answer", result)
+                run = result["run"]
+                payload["run_id"] = run["run_id"]
+                self.assertEqual((run["plan"]["date_from"], run["plan"]["date_to"]), ("2026-01-01", "2026-12-31"))
+                self.assertEqual(run["plan"]["topic_scope"], "vision-language-action")
+                self.assertEqual([paper["id"] for paper in run["acemap_results"]], [VLA_PAPER.id])
+                self.assertEqual(run["pool"]["channels"]["arxiv"], (VLA_PAPER.id,))
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(tuple(row["query"] for row in rows), queries)
+        self.assertTrue(all(row["model_route"] == "answer" and row["route"] == "search" for row in rows))
+        self.assertEqual(rows[-1]["candidates"]["arxiv"], 1)
 
 
 if __name__ == "__main__":

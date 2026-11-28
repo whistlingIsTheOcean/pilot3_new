@@ -6,7 +6,7 @@ from uuid import uuid4
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi, text_words
 from pilot_search.planning.paper_relations import paper_identifier, relation_request
-from pilot_search.query.research import LATER_WORKS, author_name_hint, optional_text, parse, text_list
+from pilot_search.query.research import LATER_WORKS, author_name_hint, exact_year, explicit_topic, optional_text, parse, text_list
 from pilot_search.transport import DataSourceError
 
 
@@ -18,6 +18,10 @@ shared_topic, references, cited_by), scope ("fixed" for references to previously
 reply (for chat only), and answer_requested (true if explicitly asked for synthesis or comparison).
 Use search for new paper discovery, expand to follow graph relations, rerank for new filters
 or a changed focus within current results, and answer for questions about currently displayed papers.
+A correction of the research topic or publication year for a request for papers is a search.
+For example, `是 vision language action 这个领域，2026` corrects the prior search and must fetch
+new papers. Return no positions for a new search. Only ground an answer in displayed papers when
+the user refers to identified papers or asks about their contents.
 `我想要VLA,24年以后的成果` and `OpenVLA的后续工作的VLA有哪些` request fresh literature searches,
 even when other results are displayed. Preserve full names and constraints in the query.
 Later works and papers that cite a named paper use cited_by. Asking which papers exist asks for a list.
@@ -32,13 +36,26 @@ _PAPER_QUESTION = re.compile(r"什么|为何|怎么|讲了|区别|比较|对比"
 
 
 class ResearchSession:
-    def __init__(self, service, *, memory=None):
+    def __init__(self, service, *, memory=None, query_log=None):
         self.service = service
         self.memory = memory
+        self.query_log = query_log
         self.lock = RLock()
         self.users = {}
 
     def request(self, action, payload):
+        if not self.query_log or action not in ("search", "chat"):
+            return self._request(action, payload, {})
+        trace = {}
+        try:
+            result = self._request(action, payload, trace)
+        except Exception as error:
+            self.query_log.record(action, payload, trace, error=type(error).__name__)
+            raise
+        self.query_log.record(action, payload, trace, result=result)
+        return result
+
+    def _request(self, action, payload, trace):
         user_id = payload.get("user_id")
         if not isinstance(user_id, str) or len(user_id) != 32 or any(c not in "0123456789abcdef" for c in user_id):
             raise ValueError("需要本机浏览器会话 ID。")
@@ -69,11 +86,13 @@ class ResearchSession:
                     relation = replace(previous, name=identifier, position=None)
                     query = f"{previous_query}\n指定论文：{query}"
                 if relation:
+                    trace["route"] = "paper_lookup_or_expansion"
                     return self._paper_relations(user_id, session_id, state, run, query, relation, payload)
                 if action == "search":
+                    trace["route"] = "search"
                     found = self._search(query, run, state, payload, user_id, session_id)
                     return {"run": asdict(found)}
-                return self._chat(user_id, session_id, state, run, query, payload)
+                return self._chat(user_id, session_id, state, run, query, payload, trace)
             raise ValueError("未知操作。")
 
     def _interests(self, user_id, query, payload):
@@ -147,7 +166,7 @@ class ResearchSession:
             result.update(answer=asdict(answer), answer_run_id=found.run_id)
         return result
 
-    def _chat(self, user_id, session_id, state, run, query, payload):
+    def _chat(self, user_id, session_id, state, run, query, payload, trace):
         displayed = run.acemap_results + run.multi_hop_results if run else ()
         scoped_positions = _related_answer_positions(run, query)
         known_preferences = []
@@ -166,20 +185,26 @@ class ResearchSession:
                     "primary": list(range(1, len(run.acemap_results) + 1)) if run else [],
                     "multi_hop": list(range(len(run.acemap_results) + 1, len(displayed) + 1)) if run else [],
                 },
+                "last_search": {"query": run.query, "plan": asdict(run.plan)} if run else None,
                 "known_preferences": known_preferences,
             }) if self.service.complete else {}
         except DataSourceError:
             routing = {}
+            trace["router_error"] = "model_unavailable"
         if not isinstance(routing, dict):
             routing = {}
         intent = routing.get("action", "answer" if run else "search")
+        trace["model_route"] = optional_text(routing.get("action"), length=24)
+        if intent not in ("search", "expand", "rerank", "answer", "chat", "preference"):
+            intent = "answer" if run else "search"
         focus = optional_text(routing.get("query"), length=2500) or query
         paper_ids = _positions(displayed, routing.get("positions"))
-        if author_name_hint(query):
+        if author_name_hint(query) or _literature_request(query):
+            if intent != "search":
+                routing = {**routing, "answer_requested": False}
             intent = "search"
             paper_ids = ()
-        if intent in ("answer", "rerank", "expand") and not paper_ids and _literature_request(query):
-            intent = "search"
+        trace["route"] = intent
         result = {}
         if intent == "preference" and not _explicit_preference(query):
             result["reply"] = "如果希望长期保存，请用「记住」明确说明偏好。"
@@ -232,6 +257,8 @@ class ResearchSession:
                 result["reply"] = f"已更新左侧：{main} 篇主结果，{related} 篇多跳论文。"
                 if run.plan.include_ids and run.plan.queries == ("",):
                     result["reply"] += " 主结果已按确认的作者 ID 和指定日期筛选。"
+                elif not main and run.plan.topic_scope:
+                    result["reply"] += " 这一轮没有找到可核验且符合主题和日期的论文。"
                 elif not related:
                     result["reply"] += " 本轮未找到符合条件且可核验的新增图谱论文。"
                 elif LATER_WORKS.search(query):
@@ -316,11 +343,16 @@ def _explicit_preference(query):
 
 
 def _literature_request(query):
+    if re.search(r"这些|上述|当前|前[两二三]|第\s*(?:[一二三四五六七八九十]|\d+)\s*篇", query):
+        return False
+    if re.search(r"讲了|解决了?什么|对比|比较|用了?什么|(?:论文|文献).{0,8}(?:怎么|为何)", query):
+        return False
+    if explicit_topic(query) and exact_year(query):
+        return True
     return bool(re.search(
-        r"(?:论文|文献|成果).{0,12}(?:有哪些|有哪几|推荐)|(?:给我|找|想要|有哪些).{0,22}(?:论文|文献|成果)"
-        r"|(?:后续工作|后续研究).{0,12}(?:有哪些|有哪几|推荐)",
-        query,
-    )) and not re.search(r"这些|上述|当前|前[两二三]|第[一二三123]篇", query)
+        r"(?:论文|文献|成果).{0,12}(?:有哪些|有哪几|推荐)|(?:给我|找|想要|我要|有哪些).{0,48}(?:论文|文献|成果)"
+        r"|(?:后续工作|后续研究).{0,12}(?:有哪些|有哪几|推荐)", query,
+    ))
 
 
 def _refined_plan(plan, draft):

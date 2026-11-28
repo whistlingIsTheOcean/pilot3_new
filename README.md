@@ -19,6 +19,8 @@
 
 如果 `.models/bge-m3/` 包含本地权重和分词器文件，期末版自动用 BGE-M3 的稠密向量召回缓存中的论文。BGE-M3 使用独立 SQLite 索引，缓存随检索增量更新，页面会显示实际参与召回的模型。需要切回原有 BGE-small 索引时，在启动前设置 `$env:PILOT_SEARCH_RECALL_MODEL = 'bge-small'`。BGE-small 仍用于候选文本相似度，交叉编码器由 `PILOT_SEARCH_RERANKER` 单独配置。 [模型和版本清单](scripts/retrieval_benchmark/models.json)
 
+期末版把搜索和聊天的原始输入、路由、执行计划及结果摘要写到用户目录的 `.pilot-search/query-log.jsonl`。设置 `PILOT_SEARCH_DATA` 时，日志与索引一起写到指定目录。给出明确年份范围的 VLA 检索先查 Acemap，缺少符合主题和日期的记录时补查 arXiv 预印本，页面会注明来源。
+
 推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
 
 ## 提交包解压后运行

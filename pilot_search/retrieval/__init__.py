@@ -4,6 +4,7 @@ from datetime import date
 from pilot_search.identity import normalize_doi
 from pilot_search.models import Paper
 from pilot_search.query.experiments import ModelUnavailable
+from pilot_search.query.research import paper_matches_topic
 from pilot_search.results.constraints import author_status, date_status
 from pilot_search.transport import DataSourceError
 
@@ -30,22 +31,35 @@ def acemap_filters(plan):
     return filters
 
 
-def retrieve(acemap, plan, expansion, *, local_index=None, online_limit=24, max_pages=3):
+def retrieve(acemap, plan, expansion, *, local_index=None, arxiv=None, online_limit=24, max_pages=3):
     online_runs, notices = {}, list(expansion.notices)
     filters = acemap_filters(plan)
+    matched_online = set()
     for terms in plan.queries:
         try:
             papers = []
             for page in range(1, max_pages + 1):
                 page_papers = acemap.search(terms, online_limit, page=page, **filters)
                 papers.extend(page_papers)
-                known = {paper.id for paper in papers if date_status(paper, plan) and author_status(paper, plan)}
+                known = {paper.id for paper in papers if date_status(paper, plan) and author_status(paper, plan)
+                         and paper_matches_topic(paper, plan.topic_scope)}
                 if len(known) >= online_limit or len(page_papers) < online_limit:
                     break
+            matched_online.update(known)
             online_runs[f"acemap:{terms}"] = tuple(papers)
         except DataSourceError:
             notices.append(f"Acemap 的「{terms}」检索未能完成。")
     sources = {**online_runs, "semopenalex": expansion.papers, "structure": expansion.structural_papers}
+    if arxiv and plan.topic_scope and plan.date_from and plan.date_to and not (plan.include_ids or plan.exclude_ids):
+        if not matched_online:
+            try:
+                papers = arxiv.search(plan.topic_scope, plan.date_from, plan.date_to, online_limit)
+                sources["arxiv"] = tuple(paper for paper in papers if date_status(paper, plan)
+                                         and paper_matches_topic(paper, plan.topic_scope))
+                if sources["arxiv"]:
+                    notices.append("Acemap 暂无符合主题和日期的论文，已从 arXiv 补查预印本。")
+            except DataSourceError as error:
+                notices.append(str(error))
     if local_index is not None:
         local = {}
         for terms in plan.queries:
@@ -67,6 +81,8 @@ def merge_candidates(sources, paths, plan, notices=(), *, version_key=None):
     for source, batch in sources.items():
         channel_ids = []
         for paper in batch:
+            if not paper_matches_topic(paper, plan.topic_scope):
+                continue
             statuses = (date_status(paper, plan), author_status(paper, plan))
             if False in statuses:
                 continue

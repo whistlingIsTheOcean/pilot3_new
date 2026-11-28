@@ -109,6 +109,7 @@ class SearchPlan:
     author_selections: tuple[AuthorSelection, ...] = ()
     method_paths: tuple[MethodPath, ...] = ()
     notices: tuple[str, ...] = ()
+    topic_scope: str | None = None
 
 
 @dataclass(frozen=True)
