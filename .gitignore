@@ -2,3 +2,5 @@ __pycache__/
 .venv/
 .models/
 campus-api.local.json
+/conceptnet-assertions-5.7.0.csv.gz
+/CSO.3.5.csv.zip

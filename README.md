@@ -1,3 +1,25 @@
+# Pilot 3 · 阅读推荐整合版
+
+## 在 Mac 打开
+
+解压整个项目，双击 `Start.command`。首次启动需要联网安装 Python 依赖。启动后访问终端显示的本机地址，默认是 http://127.0.0.1:8011/ 。在线搜索需要访问论文数据源。
+
+1. 在左侧搜索论文。在任一结果上展开“查看概念原句”，可以看到匹配的概念、来自标题或摘要的原句以及高亮位置。
+2. 点“标记已读”，再点“选下一篇”或“选一组 4 篇”。已读记录按浏览器用户保存在本机 SQLite，支持刷新、新对话和撤销。收藏独立保存。
+3. 在入选列表下方输入问题，点“只问入选论文”。右侧回答沿用 Pilot 3 的证据和引用检查；未配置模型服务时，显示可核对的原文摘录。
+
+## 整合方式
+
+概念抽取沿用 Acemap 的 60 个概念和中英文别名，增加了 7 个与 Pilot 示例相关的概念，保留匹配词和原句在原始字段里的字符起止位置。概念命中仅表示原文提及；方法判断仍需阅读证据。词表位于 `pilot_search/evidence/reading_concepts.json`。
+
+搜索完成后，“论文社群图”根据本轮满足条件、去重后的论文，用标题和摘要、作者、主题和可核验的引用路径现场构建关系图。沿用循引的六类关系、逐层近邻稀疏化、度归一化和多层 Louvain 划分。图上可以按社群或关系筛选，点节点查看邻域。颜色表示社群，勾号表示已读，双圈表示本次推荐。当前图只覆盖这次查到的论文和可用关系。
+
+选文仍以 Pilot 相关性打底，采用 72% 相关性和 28% 归一化边际覆盖增益。每篇有边的论文把 0.75 的社群权重给自身所属社群，另有 0.25 按相邻论文的边权分配；概念和主题的覆盖权重为 0.7。每加入一篇就重新计算各维度剩余覆盖。社群号仅在本轮有效，过往已读通过论文身份映射到本轮社群，未出现在本轮的历史论文继续贡献持久化概念与主题。表格展示已读和加入推荐后的模型覆盖度，选文卡显示总增益及社群贡献。权重尚未在整合系统重新调参。
+
+整合版支持复用 Pilot 3 的 Python 环境和模型。Git 仓库不随附 `.models/`、Python 环境或 API 密钥。Windows 用户已有原版离线包时，可复用其 `.venv` 和 `.models`，先设置 `PILOT_SEARCH_MODELS` 指向原版的模型目录，再用原版 `.venv` 的 Python 在整合版目录运行 `python -B -m pilot_search serve --port 8011`。以下原版的离线安装说明适用于包含轮子和模型的原始发行包。
+
+## 原版 Pilot 3 文档
+
 # Pilot 3 · 深度学习论文搜索
 
 使用 Acemap 做论文检索，再用 SemOpenAlex 的署名和主题关系，从首轮结果出发寻找同作者、同主题的论文。项目也支持英文日期和作者约束、同名作者消歧，以及基于 CS-KG 2.0 的方法发现。
@@ -13,7 +35,7 @@
 & .\.venv\Scripts\python.exe -m pilot_search serve --port 8011
 ~~~
 
-后端默认使用 DeepSeek 官方 API（`deepseek-flash`）。项目根目录的 `campus-api.local.json` 可随指定接收人的提交包提供，启动自动读取。文件格式为 `{"api_key":"交付用密钥","base_url":"https://api.deepseek.com","model":"deepseek-flash"}`。后端也支持用 `PILOT_SEARCH_API_KEY` 覆盖。配置文件由后端读取，排除在 Git 和网页静态资源之外。网页默认关闭思考，打开「深度思考（High）」后以 `reasoning_effort=high` 处理当前搜索和聊天请求。Graphiti 独立执行记忆写入。
+后端默认使用 DeepSeek 官方 API（`deepseek-flash`）。复制 [配置示例](campus-api.example.json) 为项目根目录的 `campus-api.local.json`，填入自己的 API 密钥，启动时自动读取。Git 忽略这份本地配置。后端也支持用 `PILOT_SEARCH_API_KEY` 覆盖。配置文件由后端读取，排除在 Git 和网页静态资源之外。网页默认关闭思考，打开「深度思考（High）」后以 `reasoning_effort=high` 处理当前搜索和聊天请求。Graphiti 独立执行记忆写入。
 
 右侧可输入「我想要 VLA，24 年以后的成果」，从 2024-01-01 起筛选主结果和多跳结果。输入「OpenVLA 的后续工作的 VLA 有哪些」会查找论文并沿 SemOpenAlex 的入向引用扩展。要求解释论文内容或比较结果时会另做证据问答。
 
@@ -115,7 +137,7 @@ python -B -m scripts.build_cskg_subset --archive <csv_release_v1.zip路径> --sh
 python -B -m unittest discover -s tests -v
 ~~~
 
-提交包省略开发计划和旧 ConceptNet、CSO 压缩包时，测试会跳过对应的四项仓库检查。已安装模型后，可用 `& .\.venv\Scripts\python.exe -B -m scripts.verify_models` 单独检查随包模型。
+检索使用随代码提供的 CS-KG 子集，旧 ConceptNet 和 CSO 压缩包无需准备。提交包省略开发计划时，测试会跳过对应的三项仓库检查。已安装模型后，可用 `& .\.venv\Scripts\python.exe -B -m scripts.verify_models` 单独检查随包模型。
 
 [时序预测测试样本](tests/fixtures/time_series.json)保存了 Acemap 首轮前 10 条的必要字段、DOI 链接和 SemOpenAlex 的部分候选及路径。文件头部记录了端点、查询和采集时间。测试可离线使用该样本。实时结果受公开接口的数据覆盖和可用性影响。
 

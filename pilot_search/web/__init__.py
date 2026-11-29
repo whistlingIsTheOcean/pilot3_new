@@ -113,6 +113,8 @@ class SearchServer(ThreadingHTTPServer):
 
     def server_close(self):
         try:
+            if self._research_session:
+                self._research_session.reading.db.close()
             if self._research_session and self._research_session.memory:
                 self._research_session.memory.close()
         finally:

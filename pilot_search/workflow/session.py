@@ -3,6 +3,7 @@ from dataclasses import asdict, replace
 from threading import RLock
 from uuid import uuid4
 
+from pilot_search.evidence.reading import ReadingHistory, displayed, eligible, reader_graph, reading_view, recommend
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi, text_words
 from pilot_search.planning.paper_relations import paper_identifier, proposed_relation
@@ -40,14 +41,26 @@ _PAPER_QUESTION = re.compile(r"什么|为何|怎么|讲了|区别|比较|对比"
 
 
 class ResearchSession:
-    def __init__(self, service, *, memory=None, query_log=None):
+    def __init__(self, service, *, memory=None, query_log=None, reading_path=":memory:"):
         self.service = service
         self.memory = memory
         self.query_log = query_log
         self.lock = RLock()
         self.users = {}
+        self.reading = ReadingHistory(reading_path)
 
     def request(self, action, payload):
+        with self.lock:
+            result = self._logged_request(action, payload)
+            if "run" in result:
+                user = payload["user_id"]
+                run = self.users[user][payload["session_id"]]["runs"][result["run"]["run_id"]]
+                history = self.reading.records(user)
+                result["reading"] = reading_view(run, history)
+                result["network"] = reader_graph(run, history)
+            return result
+
+    def _logged_request(self, action, payload):
         if not self.query_log or action not in ("search", "chat"):
             return self._request(action, payload, {})
         trace = {}
@@ -69,7 +82,35 @@ class ResearchSession:
         with self.lock:
             sessions = self.users.setdefault(user_id, {})
             state = sessions.setdefault(session_id, {"runs": {}, "history": []})
-            run = state["runs"].get(payload.get("run_id"))
+            run_id = payload.get("run_id")
+            if run_id is not None and not isinstance(run_id, str):
+                raise ValueError("无效的检索快照。")
+            run = state["runs"].get(run_id)
+            if action in ("mark_read", "recommend", "answer_selection"):
+                if run is None:
+                    raise ValueError("请先搜索论文。")
+                papers = displayed(run)
+                if action == "mark_read":
+                    paper_id = payload.get("paper_id")
+                    enabled = payload.get("enabled")
+                    if not isinstance(paper_id, str) or paper_id not in papers or type(enabled) is not bool:
+                        raise ValueError("请选择本轮显示的论文。")
+                    self.reading.mark(user_id, papers[paper_id], enabled)
+                    history = self.reading.records(user_id)
+                    return {"reading": reading_view(run, history), "network": reader_graph(run, history)}
+                if action == "recommend":
+                    picks = recommend(run, self.reading.records(user_id), payload.get("count"))
+                    return {"picks": picks}
+                ids = payload.get("paper_ids")
+                query = optional_text(payload.get("query"), length=2500)
+                if (not query or not isinstance(ids, list) or not 1 <= len(ids) <= 4
+                        or any(not isinstance(pid, str) or pid not in papers
+                               or not eligible(papers[pid], run.plan) for pid in ids)
+                        or len(set(ids)) != len(ids)):
+                    raise ValueError("请为本轮符合条件的 1 至 4 篇论文输入问题。")
+                answer = self.service.answer(run, query, tuple(ids))
+                state["history"].append({"query": query, "reply": answer.text, "run_id": run.run_id})
+                return {"answer": asdict(answer), "answer_run_id": run.run_id}
             if action == "favorite":
                 return self._favorite(user_id, session_id, run, payload)
             if action == "rerank":

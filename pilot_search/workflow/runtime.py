@@ -134,4 +134,5 @@ def create_research_session():
         arxiv=ArxivClient(),
     )
     memory = MemoryRuntime() if complete and os.environ.get("PILOT_SEARCH_MEMORY", "1") != "0" else None
-    return ResearchSession(service, memory=memory, query_log=QueryLog(storage / "query-log.jsonl"))
+    return ResearchSession(service, memory=memory, query_log=QueryLog(storage / "query-log.jsonl"),
+                           reading_path=storage / "reading.sqlite")

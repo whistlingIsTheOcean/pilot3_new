@@ -1,10 +1,5 @@
-import csv
-import gzip
-import io
-import json
 import re
 import unittest
-import zipfile
 from pathlib import Path
 
 
@@ -124,37 +119,3 @@ class RepositoryTests(unittest.TestCase):
         for heading in ("变量和函数命名", "模块边界", "接口约定", "验证与提交"):
             with self.subTest(heading=heading):
                 self.assertIn(f"## {heading}", development)
-
-    @unittest.skipUnless(
-        (REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz").is_file(),
-        "optional ConceptNet archive is outside the submission",
-    )
-    def test_conceptnet_archive_contains_assertions_and_passes_integrity_check(self):
-        archive_path = REPOSITORY / "conceptnet-assertions-5.7.0.csv.gz"
-        with gzip.open(archive_path, "rb") as archive:
-            assertion, relation, start, end, metadata = (
-                archive.readline().decode("utf-8").split("\t")
-            )
-            self.assertTrue(assertion.startswith("/a/"))
-            self.assertTrue(relation.startswith("/r/"))
-            self.assertTrue(start.startswith("/c/"))
-            self.assertTrue(end.startswith("/c/"))
-            self.assertIsInstance(json.loads(metadata), dict)
-
-            # Reading to EOF verifies the gzip checksum without extracting the archive.
-            while archive.read(1024 * 1024):
-                pass
-
-    @unittest.skipUnless(
-        (REPOSITORY / "CSO.3.5.csv.zip").is_file(), "optional CSO archive is outside the submission",
-    )
-    def test_cso_archive_contains_triples_and_passes_integrity_check(self):
-        with zipfile.ZipFile(REPOSITORY / "CSO.3.5.csv.zip") as archive:
-            self.assertIsNone(archive.testzip())
-            with archive.open("CSO.3.5.csv") as member:
-                with io.TextIOWrapper(member, encoding="utf-8", newline="") as data:
-                    subject, predicate, obj = next(csv.reader(data))
-
-        self.assertTrue(subject.startswith("<https://cso.kmi.open.ac.uk/topics/"))
-        self.assertTrue(predicate.startswith("<http://cso.kmi.open.ac.uk/schema/cso#"))
-        self.assertTrue(obj.startswith("<https://cso.kmi.open.ac.uk/topics/"))

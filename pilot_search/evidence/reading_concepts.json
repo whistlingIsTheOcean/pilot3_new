@@ -1,0 +1,782 @@
+[
+  {
+    "concept_id": "graph_neural_network",
+    "name": "graph neural network",
+    "aliases": [
+      "graph neural network",
+      "GNN",
+      "graph neural networks"
+    ],
+    "zh": [
+      "图神经网络"
+    ]
+  },
+  {
+    "concept_id": "graph_convolution",
+    "name": "graph convolutional network",
+    "aliases": [
+      "graph convolutional network",
+      "GCN",
+      "graph convolutional networks"
+    ],
+    "zh": [
+      "图卷积网络"
+    ]
+  },
+  {
+    "concept_id": "graph_attention",
+    "name": "graph attention network",
+    "aliases": [
+      "graph attention network",
+      "GAT",
+      "graph attention networks"
+    ],
+    "zh": [
+      "图注意力网络"
+    ]
+  },
+  {
+    "concept_id": "graph_embedding",
+    "name": "graph embedding",
+    "aliases": [
+      "graph embedding",
+      "network embedding",
+      "graph embeddings"
+    ],
+    "zh": [
+      "图嵌入"
+    ]
+  },
+  {
+    "concept_id": "knowledge_graph",
+    "name": "knowledge graph",
+    "aliases": [
+      "knowledge graph",
+      "knowledge graphs"
+    ],
+    "zh": [
+      "知识图谱"
+    ]
+  },
+  {
+    "concept_id": "graph_learning",
+    "name": "graph learning",
+    "aliases": [
+      "graph learning",
+      "graph representation learning"
+    ],
+    "zh": [
+      "图学习"
+    ]
+  },
+  {
+    "concept_id": "graph_recommendation",
+    "name": "graph recommendation",
+    "aliases": [
+      "graph recommendation",
+      "graph-based recommendation",
+      "graph based recommendation"
+    ],
+    "zh": [
+      "图推荐"
+    ]
+  },
+  {
+    "concept_id": "recommendation",
+    "name": "recommendation",
+    "aliases": [
+      "recommendation",
+      "recommender system",
+      "recommender systems",
+      "recommendation system"
+    ],
+    "zh": [
+      "推荐系统"
+    ]
+  },
+  {
+    "concept_id": "collaborative_filtering",
+    "name": "collaborative filtering",
+    "aliases": [
+      "collaborative filtering"
+    ],
+    "zh": [
+      "协同过滤"
+    ]
+  },
+  {
+    "concept_id": "matrix_factorization",
+    "name": "matrix factorization",
+    "aliases": [
+      "matrix factorization"
+    ],
+    "zh": [
+      "矩阵分解"
+    ]
+  },
+  {
+    "concept_id": "sequential_recommendation",
+    "name": "sequential recommendation",
+    "aliases": [
+      "sequential recommendation",
+      "sequential recommender",
+      "session-based recommendation"
+    ],
+    "zh": [
+      "序列推荐"
+    ]
+  },
+  {
+    "concept_id": "cold_start",
+    "name": "cold start",
+    "aliases": [
+      "cold start",
+      "cold-start"
+    ],
+    "zh": [
+      "冷启动"
+    ]
+  },
+  {
+    "concept_id": "user_modeling",
+    "name": "user modeling",
+    "aliases": [
+      "user modeling",
+      "user modelling",
+      "user profile",
+      "user profiles",
+      "user preference",
+      "user preferences"
+    ],
+    "zh": [
+      "用户画像"
+    ]
+  },
+  {
+    "concept_id": "personalization",
+    "name": "personalization",
+    "aliases": [
+      "personalization",
+      "personalisation",
+      "personalized",
+      "personalised"
+    ],
+    "zh": [
+      "个性化"
+    ]
+  },
+  {
+    "concept_id": "item_recommendation",
+    "name": "item recommendation",
+    "aliases": [
+      "item recommendation",
+      "item recommendations"
+    ],
+    "zh": [
+      "物品推荐"
+    ]
+  },
+  {
+    "concept_id": "paper_recommendation",
+    "name": "paper recommendation",
+    "aliases": [
+      "paper recommendation",
+      "citation recommendation",
+      "scholarly recommendation",
+      "scientific paper recommendation"
+    ],
+    "zh": [
+      "论文推荐"
+    ]
+  },
+  {
+    "concept_id": "information_retrieval",
+    "name": "information retrieval",
+    "aliases": [
+      "information retrieval"
+    ],
+    "zh": [
+      "信息检索"
+    ]
+  },
+  {
+    "concept_id": "dense_retrieval",
+    "name": "dense retrieval",
+    "aliases": [
+      "dense retrieval",
+      "dense passage retrieval"
+    ],
+    "zh": [
+      "稠密检索"
+    ]
+  },
+  {
+    "concept_id": "semantic_search",
+    "name": "semantic search",
+    "aliases": [
+      "semantic search",
+      "semantic retrieval"
+    ],
+    "zh": [
+      "语义检索"
+    ]
+  },
+  {
+    "concept_id": "neural_retrieval",
+    "name": "neural retrieval",
+    "aliases": [
+      "neural retrieval",
+      "neural ranking",
+      "neural information retrieval"
+    ],
+    "zh": [
+      "神经检索"
+    ]
+  },
+  {
+    "concept_id": "bm25",
+    "name": "BM25",
+    "aliases": [
+      "BM25",
+      "Okapi BM25"
+    ],
+    "zh": [
+      "BM25"
+    ]
+  },
+  {
+    "concept_id": "ranking",
+    "name": "learning to rank",
+    "aliases": [
+      "learning to rank",
+      "learning-to-rank"
+    ],
+    "zh": [
+      "学习排序"
+    ]
+  },
+  {
+    "concept_id": "reranking",
+    "name": "reranking",
+    "aliases": [
+      "reranking",
+      "re-ranking",
+      "reranker",
+      "re-ranker"
+    ],
+    "zh": [
+      "重排"
+    ]
+  },
+  {
+    "concept_id": "query_expansion",
+    "name": "query expansion",
+    "aliases": [
+      "query expansion",
+      "query reformulation"
+    ],
+    "zh": [
+      "查询扩展"
+    ]
+  },
+  {
+    "concept_id": "cross_encoder",
+    "name": "cross encoder",
+    "aliases": [
+      "cross encoder",
+      "cross-encoder"
+    ],
+    "zh": [
+      "交叉编码器"
+    ]
+  },
+  {
+    "concept_id": "dual_encoder",
+    "name": "dual encoder",
+    "aliases": [
+      "dual encoder",
+      "bi-encoder",
+      "dual-encoder",
+      "bi encoder"
+    ],
+    "zh": [
+      "双编码器"
+    ]
+  },
+  {
+    "concept_id": "text_embedding",
+    "name": "text embedding",
+    "aliases": [
+      "text embedding",
+      "sentence embedding",
+      "text embeddings",
+      "sentence embeddings"
+    ],
+    "zh": [
+      "文本嵌入"
+    ]
+  },
+  {
+    "concept_id": "contrastive_learning",
+    "name": "contrastive learning",
+    "aliases": [
+      "contrastive learning"
+    ],
+    "zh": [
+      "对比学习"
+    ]
+  },
+  {
+    "concept_id": "self_supervised",
+    "name": "self-supervised learning",
+    "aliases": [
+      "self-supervised learning",
+      "self supervised learning"
+    ],
+    "zh": [
+      "自监督学习"
+    ]
+  },
+  {
+    "concept_id": "negative_sampling",
+    "name": "negative sampling",
+    "aliases": [
+      "negative sampling",
+      "hard negative",
+      "hard negatives"
+    ],
+    "zh": [
+      "负采样"
+    ]
+  },
+  {
+    "concept_id": "large_language_model",
+    "name": "large language model",
+    "aliases": [
+      "large language model",
+      "LLM",
+      "large language models",
+      "LLMs"
+    ],
+    "zh": [
+      "大语言模型"
+    ]
+  },
+  {
+    "concept_id": "rag",
+    "name": "retrieval-augmented generation",
+    "aliases": [
+      "retrieval-augmented generation",
+      "retrieval augmented generation",
+      "RAG"
+    ],
+    "zh": [
+      "检索增强生成"
+    ]
+  },
+  {
+    "concept_id": "question_answering",
+    "name": "question answering",
+    "aliases": [
+      "question answering",
+      "question-answering"
+    ],
+    "zh": [
+      "问答"
+    ]
+  },
+  {
+    "concept_id": "open_domain_qa",
+    "name": "open-domain question answering",
+    "aliases": [
+      "open-domain question answering",
+      "open domain question answering"
+    ],
+    "zh": [
+      "开放域问答"
+    ]
+  },
+  {
+    "concept_id": "hallucination",
+    "name": "hallucination",
+    "aliases": [
+      "hallucination",
+      "hallucinations"
+    ],
+    "zh": [
+      "幻觉"
+    ]
+  },
+  {
+    "concept_id": "grounding",
+    "name": "grounding",
+    "aliases": [
+      "grounding",
+      "grounded generation",
+      "evidence-grounded"
+    ],
+    "zh": [
+      "证据支撑"
+    ]
+  },
+  {
+    "concept_id": "citation",
+    "name": "citation",
+    "aliases": [
+      "citation",
+      "citations",
+      "citation network",
+      "citation networks"
+    ],
+    "zh": [
+      "引用"
+    ]
+  },
+  {
+    "concept_id": "multi_hop",
+    "name": "multi-hop",
+    "aliases": [
+      "multi-hop",
+      "multi hop",
+      "multihop"
+    ],
+    "zh": [
+      "多跳"
+    ]
+  },
+  {
+    "concept_id": "graph_rag",
+    "name": "GraphRAG",
+    "aliases": [
+      "GraphRAG",
+      "graph RAG",
+      "graph-based retrieval-augmented generation"
+    ],
+    "zh": [
+      "图检索增强生成"
+    ]
+  },
+  {
+    "concept_id": "entity_linking",
+    "name": "entity linking",
+    "aliases": [
+      "entity linking",
+      "entity resolution"
+    ],
+    "zh": [
+      "实体链接"
+    ]
+  },
+  {
+    "concept_id": "relation_extraction",
+    "name": "relation extraction",
+    "aliases": [
+      "relation extraction",
+      "information extraction"
+    ],
+    "zh": [
+      "关系抽取"
+    ]
+  },
+  {
+    "concept_id": "link_prediction",
+    "name": "link prediction",
+    "aliases": [
+      "link prediction",
+      "knowledge graph completion"
+    ],
+    "zh": [
+      "链路预测"
+    ]
+  },
+  {
+    "concept_id": "random_walk",
+    "name": "random walk",
+    "aliases": [
+      "random walk",
+      "random walks"
+    ],
+    "zh": [
+      "随机游走"
+    ]
+  },
+  {
+    "concept_id": "pagerank",
+    "name": "PageRank",
+    "aliases": [
+      "PageRank",
+      "personalized PageRank",
+      "personalised PageRank"
+    ],
+    "zh": [
+      "个性化PageRank"
+    ]
+  },
+  {
+    "concept_id": "community_detection",
+    "name": "community detection",
+    "aliases": [
+      "community detection",
+      "graph clustering"
+    ],
+    "zh": [
+      "社区检测"
+    ]
+  },
+  {
+    "concept_id": "attention",
+    "name": "attention mechanism",
+    "aliases": [
+      "attention mechanism",
+      "self-attention",
+      "self attention"
+    ],
+    "zh": [
+      "注意力机制"
+    ]
+  },
+  {
+    "concept_id": "transformer",
+    "name": "transformer",
+    "aliases": [
+      "transformer",
+      "transformers"
+    ],
+    "zh": [
+      "Transformer"
+    ]
+  },
+  {
+    "concept_id": "bert",
+    "name": "BERT",
+    "aliases": [
+      "BERT",
+      "bidirectional encoder representations"
+    ],
+    "zh": [
+      "BERT"
+    ]
+  },
+  {
+    "concept_id": "retrieval_evaluation",
+    "name": "retrieval evaluation",
+    "aliases": [
+      "retrieval evaluation",
+      "NDCG",
+      "mean reciprocal rank",
+      "recall@",
+      "precision@"
+    ],
+    "zh": [
+      "检索评估"
+    ]
+  },
+  {
+    "concept_id": "diversity",
+    "name": "diversity",
+    "aliases": [
+      "diversity",
+      "diversification",
+      "maximal marginal relevance"
+    ],
+    "zh": [
+      "多样性"
+    ]
+  },
+  {
+    "concept_id": "explainability",
+    "name": "explainability",
+    "aliases": [
+      "explainability",
+      "explainable recommendation",
+      "explainable retrieval"
+    ],
+    "zh": [
+      "可解释性"
+    ]
+  },
+  {
+    "concept_id": "fairness",
+    "name": "fairness",
+    "aliases": [
+      "fairness",
+      "exposure bias",
+      "popularity bias"
+    ],
+    "zh": [
+      "公平性"
+    ]
+  },
+  {
+    "concept_id": "feedback",
+    "name": "relevance feedback",
+    "aliases": [
+      "relevance feedback",
+      "implicit feedback",
+      "explicit feedback"
+    ],
+    "zh": [
+      "相关反馈"
+    ]
+  },
+  {
+    "concept_id": "multimodal",
+    "name": "multimodal",
+    "aliases": [
+      "multimodal",
+      "multi-modal"
+    ],
+    "zh": [
+      "多模态"
+    ]
+  },
+  {
+    "concept_id": "benchmark",
+    "name": "benchmark",
+    "aliases": [
+      "benchmark",
+      "benchmarks",
+      "benchmarking"
+    ],
+    "zh": [
+      "基准测试"
+    ]
+  },
+  {
+    "concept_id": "evaluation",
+    "name": "evaluation",
+    "aliases": [
+      "evaluation",
+      "evaluation metrics"
+    ],
+    "zh": [
+      "评估"
+    ]
+  },
+  {
+    "concept_id": "retrieval",
+    "name": "retrieval",
+    "aliases": [
+      "retrieval",
+      "retriever",
+      "retrievers"
+    ],
+    "zh": [
+      "检索"
+    ]
+  },
+  {
+    "concept_id": "recommendation_explanation",
+    "name": "recommendation explanation",
+    "aliases": [
+      "recommendation explanation",
+      "recommendation explanations"
+    ],
+    "zh": [
+      "推荐解释"
+    ]
+  },
+  {
+    "concept_id": "data_augmentation",
+    "name": "data augmentation",
+    "aliases": [
+      "data augmentation",
+      "synthetic data"
+    ],
+    "zh": [
+      "数据增强"
+    ]
+  },
+  {
+    "concept_id": "fine_tuning",
+    "name": "fine-tuning",
+    "aliases": [
+      "fine-tuning",
+      "fine tuning",
+      "finetuning"
+    ],
+    "zh": [
+      "微调"
+    ]
+  },
+  {
+    "concept_id": "vla",
+    "name": "vision-language-action",
+    "aliases": [
+      "vision-language-action",
+      "vision language action",
+      "VLA"
+    ],
+    "zh": [
+      "视觉语言动作模型"
+    ]
+  },
+  {
+    "concept_id": "tactile",
+    "name": "tactile sensing",
+    "aliases": [
+      "tactile sensing",
+      "tactile feedback",
+      "tactile perception",
+      "触觉反馈"
+    ],
+    "zh": [
+      "触觉感知"
+    ]
+  },
+  {
+    "concept_id": "action_token",
+    "name": "action token",
+    "aliases": [
+      "action token",
+      "action tokens",
+      "action tokenization"
+    ],
+    "zh": [
+      "动作词元"
+    ]
+  },
+  {
+    "concept_id": "diffusion_policy",
+    "name": "diffusion policy",
+    "aliases": [
+      "diffusion policy",
+      "diffusion policies"
+    ],
+    "zh": [
+      "扩散策略"
+    ]
+  },
+  {
+    "concept_id": "imitation_learning",
+    "name": "imitation learning",
+    "aliases": [
+      "imitation learning"
+    ],
+    "zh": [
+      "模仿学习"
+    ]
+  },
+  {
+    "concept_id": "robot_manipulation",
+    "name": "robot manipulation",
+    "aliases": [
+      "robot manipulation",
+      "robotic manipulation"
+    ],
+    "zh": [
+      "机器人操作"
+    ]
+  },
+  {
+    "concept_id": "time_series",
+    "name": "time series",
+    "aliases": [
+      "time series",
+      "time-series"
+    ],
+    "zh": [
+      "时间序列"
+    ]
+  }
+]
