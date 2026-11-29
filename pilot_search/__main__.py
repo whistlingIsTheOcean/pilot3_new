@@ -25,10 +25,11 @@ def main(argv=None) -> int:
     models.add_argument("kind", choices=("bart", "encoder", "all"))
     serve_parser = subcommands.add_parser("serve", help="start the local web demo")
     serve_parser.add_argument("--port", type=int, default=8000)
+    serve_parser.add_argument("--open-browser", action="store_true", help="open the local web page after startup")
     args = parser.parse_args(argv)
 
     if args.command == "serve":
-        serve(args.port)
+        serve(args.port, open_browser=args.open_browser)
         return 0
     if args.command == "models":
         try:

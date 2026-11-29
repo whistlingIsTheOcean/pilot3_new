@@ -1,8 +1,23 @@
 # Pilot 3 · 阅读推荐整合版
 
-## 在 Mac 打开
+## 一键安装并启动
 
-解压整个项目，双击 `Start.command`。首次启动需要联网安装 Python 依赖。启动后访问终端显示的本机地址，默认是 http://127.0.0.1:8011/ 。在线搜索需要访问论文数据源。
+在项目根目录运行对应入口。需要 **64 位 CPython 3.11、3.12 或 3.13**，推荐 3.12。Linux 需使用 glibc 发行版，并提供 Python 的 `venv` 模块。
+
+| 平台 | 命令 |
+|---|---|
+| Windows x64 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\Start.ps1` |
+| macOS Apple Silicon | 双击 `Start.command`，或运行 `bash ./Start.command` |
+| Linux x64 / ARM64 | `bash ./start.sh` |
+
+三个入口共用同一个 Python 启动器。已经选好解释器时，也可直接运行 `python -B -m scripts.start`。首次启动会创建 `.venv`，安装依赖和 spaCy 英文模型，并在本地缺少 BGE-small 时下载其权重。首次安装需要联网，后续可以直接复用。服务就绪后打开 [论文助手](http://127.0.0.1:8011/)。用 `Ctrl+C` 停止。
+
+- `--setup-only` 只配置环境与模型。`--with-bart` 另外准备先导版 BART 意图分类实验。`--no-browser` 适用于服务器。`--port 8012` 可换端口。
+- 可用 `PILOT3_PYTHON` 指定解释器，或用 `PILOT3_ENV` 指向已安装依赖的虚拟环境。`PILOT_SEARCH_MODELS` 可指向已有的 `.models`，例如从原离线包解压出的模型目录。目录中已有的 BGE-M3 和配套图快照会被启动流程识别。
+- Git 仓库提供 [空白 API 配置示例](campus-api.example.json)。需要 DeepSeek 问答和 Graphiti 长期兴趣时，复制为 `campus-api.local.json`，填入自己的密钥再启动。搜索时需要联网访问论文数据源。
+- 原 Windows 离线包继续使用 [离线安装步骤](#提交包解压后运行)，要求 Windows x64 和 64 位 Python 3.13。
+
+## 体验阅读推荐
 
 1. 在左侧搜索论文。在任一结果上展开“查看概念原句”，可以看到匹配的概念、来自标题或摘要的原句以及高亮位置。
 2. 点“标记已读”，再点“选下一篇”或“选一组 4 篇”。已读记录按浏览器用户保存在本机 SQLite，支持刷新、新对话和撤销。收藏独立保存。
@@ -16,8 +31,6 @@
 
 选文仍以 Pilot 相关性打底，采用 72% 相关性和 28% 归一化边际覆盖增益。每篇有边的论文把 0.75 的社群权重给自身所属社群，另有 0.25 按相邻论文的边权分配；概念和主题的覆盖权重为 0.7。每加入一篇就重新计算各维度剩余覆盖。社群号仅在本轮有效，过往已读通过论文身份映射到本轮社群，未出现在本轮的历史论文继续贡献持久化概念与主题。表格展示已读和加入推荐后的模型覆盖度，选文卡显示总增益及社群贡献。权重尚未在整合系统重新调参。
 
-整合版支持复用 Pilot 3 的 Python 环境和模型。Git 仓库不随附 `.models/`、Python 环境或 API 密钥。Windows 用户已有原版离线包时，可复用其 `.venv` 和 `.models`，先设置 `PILOT_SEARCH_MODELS` 指向原版的模型目录，再用原版 `.venv` 的 Python 在整合版目录运行 `python -B -m pilot_search serve --port 8011`。以下原版的离线安装说明适用于包含轮子和模型的原始发行包。
-
 ## 原版 Pilot 3 文档
 
 # Pilot 3 · 深度学习论文搜索
@@ -28,18 +41,13 @@
 
 浏览器操作、经过验证的查询和复现步骤见[搜索与论文助手指引](SEARCH_GUIDE.md)。
 
-在已安装本地模型依赖的 `.venv` 上安装 [期末版依赖](requirements-research.txt)，启动后访问 [论文助手](http://127.0.0.1:8011/)。默认首页左侧是搜索，右侧是论文助手。两处都可以发起检索。右侧可扩展参考文献、对当前列表追加约束，或单独问某篇论文的内容。`/pilot` 是先导版入口。
-
-~~~powershell
-& .\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-research.txt
-& .\.venv\Scripts\python.exe -m pilot_search serve --port 8011
-~~~
+按 [一键安装并启动](#一键安装并启动) 完成配置后打开 [论文助手](http://127.0.0.1:8011/)。默认首页左侧是搜索，右侧是论文助手。两处都可以发起检索。右侧可扩展参考文献、对当前列表追加约束，或单独问某篇论文的内容。`/pilot` 是先导版入口。
 
 后端默认使用 DeepSeek 官方 API（`deepseek-flash`）。复制 [配置示例](campus-api.example.json) 为项目根目录的 `campus-api.local.json`，填入自己的 API 密钥，启动时自动读取。Git 忽略这份本地配置。后端也支持用 `PILOT_SEARCH_API_KEY` 覆盖。配置文件由后端读取，排除在 Git 和网页静态资源之外。网页默认关闭思考，打开「深度思考（High）」后以 `reasoning_effort=high` 处理当前搜索和聊天请求。Graphiti 独立执行记忆写入。
 
 右侧可输入「我想要 VLA，24 年以后的成果」，从 2024-01-01 起筛选主结果和多跳结果。输入「OpenVLA 的后续工作的 VLA 有哪些」会查找论文并沿 SemOpenAlex 的入向引用扩展。要求解释论文内容或比较结果时会另做证据问答。
 
-长期兴趣和本地语义索引保存在用户目录的 `.pilot-search/` 下。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无校内模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
+长期兴趣和本地语义索引默认保存在用户目录的 `.pilot-search/` 下，Mac 一键入口沿用 `~/Library/Application Support/Pilot3/`。聊天和结果快照保存在当前服务进程。可以通过 `PILOT_SEARCH_GRAPH_SNAPSHOT` 导入工作图快照，通过 `PILOT_SEARCH_GRAPH_VECTORS` 指定实验室导出的 MetaPath2Vec JSON，或通过 `PILOT_SEARCH_RERANKER` 指定本地单输出交叉编码器权重目录。无模型密钥时，搜索仍可用先导规则和本地图排序，聊天只提供当前结果的可引用摘录。更多接口见 [开发约定](DEVELOPMENT.md)。
 
 如果 `.models/bge-m3/` 包含本地权重和分词器文件，期末版自动用 BGE-M3 的稠密向量召回缓存中的论文。BGE-M3 使用独立 SQLite 索引，缓存随检索增量更新，页面会显示实际参与召回的模型。需要切回原有 BGE-small 索引时，在启动前设置 `$env:PILOT_SEARCH_RECALL_MODEL = 'bge-small'`。BGE-small 仍用于候选文本相似度，交叉编码器由 `PILOT_SEARCH_RERANKER` 单独配置。 [模型和版本清单](scripts/retrieval_benchmark/models.json)
 
@@ -50,7 +58,7 @@ $env:PILOT_SEARCH_GRAPH_VECTORS = (Resolve-Path .\.models\graph\pilot-2080\topic
 $env:PILOT_SEARCH_GRAPH_SNAPSHOT = (Resolve-Path .\.models\graph\pilot-2080\graph.json).Path
 ~~~
 
-期末版把搜索和聊天的原始输入、路由、执行计划及结果摘要写到用户目录的 `.pilot-search/query-log.jsonl`。设置 `PILOT_SEARCH_DATA` 时，日志与索引一起写到指定目录。给出明确年份范围的 VLA 检索先查 Acemap，缺少符合主题和日期的记录时补查 arXiv 预印本，页面会注明来源。
+期末版把搜索和聊天的原始输入、路由、执行计划及结果摘要写到运行数据目录下的 `query-log.jsonl`。设置 `PILOT_SEARCH_DATA` 时，日志与索引一起写到指定目录。给出明确年份范围的 VLA 检索先查 Acemap，缺少符合主题和日期的记录时补查 arXiv 预印本，页面会注明来源。
 
 推荐演示顺序是搜索 `Transformer for time series prediction`，在右侧问「第一篇用了什么方法？」查看引用，再问「只保留 2024 年以后的结果并重排」。收藏一篇论文后可打开「使用我的兴趣」，观察同一候选池中的排名变化。
 

@@ -1,8 +1,12 @@
+import errno
 import json
+import webbrowser
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
+from urllib.request import urlopen
 
 from pilot_search.query import DEFAULT_ROUTER, DEFAULT_SLOTS
 from pilot_search.query.completion import thinking_mode
@@ -125,9 +129,28 @@ def create_server(port=8000) -> ThreadingHTTPServer:
     return SearchServer(port)
 
 
-def serve(port=8000):
-    with create_server(port) as server:
-        print(f"Acemap research assistant: http://127.0.0.1:{server.server_port}/", flush=True)
+def serve(port=8000, *, open_browser=False):
+    try:
+        server = create_server(port)
+    except OSError as error:
+        if not open_browser or (error.errno != errno.EADDRINUSE and getattr(error, "winerror", None) != 10048):
+            raise
+        url = f"http://127.0.0.1:{port}/"
+        try:
+            with urlopen(url, timeout=3) as response:
+                same_app = b'id="reading-panel"' in response.read(65536)
+        except OSError:
+            same_app = False
+        if not same_app:
+            raise SystemExit(f"端口 {port} 已被占用。请用 --port 指定其他端口。") from error
+        print(f"Acemap research assistant is already running: {url}", flush=True)
+        webbrowser.open(url)
+        return
+    with server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"Acemap research assistant: {url}", flush=True)
+        if open_browser:
+            Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

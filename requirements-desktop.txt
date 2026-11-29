@@ -1,0 +1,4 @@
+-r requirements-research.txt
+torch==2.6.0
+transformers==4.57.6
+spacy==3.8.18
