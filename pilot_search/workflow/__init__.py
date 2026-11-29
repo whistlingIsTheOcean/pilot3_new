@@ -59,7 +59,7 @@ class SearchRun:
 class ResearchService:
     def __init__(
         self, *, acemap=None, graph=None, complete=None, local_index=None, semantic_rank=None,
-        embedding_index=None, graph_snapshot=None, fetch_content=None, setup_notices=(), arxiv=None,
+        embedding_index=None, graph_snapshot=None, fetch_content=None, setup_notices=(), arxiv=None, paper_tools=None,
     ):
         self.acemap = acemap or AcemapClient()
         self.graph = graph or ResearchGraph()
@@ -70,6 +70,7 @@ class ResearchService:
         self.embedding_index = embedding_index
         self.graph_snapshot = graph_snapshot
         self.fetch_content = fetch_content
+        self.paper_tools = paper_tools
         self.setup_notices = setup_notices
         self.discover = self._discovery_graph()
 
@@ -292,6 +293,19 @@ class ResearchService:
                 if paper.id in paper_context:
                     paper_context[paper.id].update(pane=pane, position=position)
         evidence = get_paper_evidence(selected[:5], question)
+        if self.paper_tools is not None:
+            body = self.paper_tools.retrieve(selected[:5], question, self.complete)
+            if body.snippets:
+                # Prefer retrieved body passages; keep abstract only for papers without a body.
+                covered = {snippet.paper_id for snippet in body.snippets}
+                evidence = EvidenceBundle(evidence.paper_ids,
+                    body.snippets + tuple(s for s in evidence.snippets if s.paper_id not in covered), body.unavailable)
+            result = generate(question, evidence, complete=self.complete, paper_context=paper_context)
+            notes = tuple(item.reason for item in body.unavailable)
+            if notes:
+                result = replace(result, text=result.text + '\n\n原文检索提示：' + '；'.join(dict.fromkeys(notes)),
+                                 missing_evidence=tuple(dict.fromkeys((*result.missing_evidence, *notes))))
+            return replace(result, tool_trace=tuple(self.paper_tools.trace))
         answer = generate(question, evidence, complete=self.complete, paper_context=paper_context)
         method_focus = asks_for_method(question)
         explicit_body = asks_for_full_text(question)

@@ -98,6 +98,7 @@ class TextRanking:
 
 
 def create_research_session():
+    from pilot_search.evidence.paper_tools import PaperTools
     complete = JsonCompletion.from_environment()
     storage = Path(os.environ.get("PILOT_SEARCH_DATA", Path.home() / ".pilot-search"))
     storage.mkdir(parents=True, exist_ok=True)
@@ -130,6 +131,7 @@ def create_research_session():
         embedding_index=embedding_index,
         graph_snapshot=snapshot,
         fetch_content=fetch_open_access,
+        paper_tools=PaperTools(storage / 'paper-text'),
         setup_notices=tuple(notices),
         arxiv=ArxivClient(),
     )

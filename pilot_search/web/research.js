@@ -273,8 +273,15 @@ function renderAuthorChoices(run) {
   authorChoices.append(form);
 }
 
-function addMessage(text, role, citations = []) {
+function addMessage(text, role, citations = [], toolTrace = []) {
   const message = element("div", text, "message " + role);
+  if (toolTrace.length) {
+    const tools = element("details");
+    tools.append(element("summary", "查看正文检索过程（" + toolTrace.length + " 次工具操作）"));
+    for (const call of toolTrace) tools.append(element("p",
+      [call.tool, call.query, call.retrieval, call.source].filter(Boolean).join(" · ")));
+    message.append(tools);
+  }
   for (const source of citations) {
     const details = element("details");
     const sourceLabel = source.kind === "full_text" ? "正文" : source.kind === "abstract" ? "摘要" : "标题";
@@ -313,7 +320,7 @@ async function execute(action, options) {
     else status.textContent = "";
     if (result.reply && action === "chat") addMessage(result.reply, "assistant");
     if (result.reply && action === "search" && !result.run) status.textContent = result.reply;
-    if (result.answer) addMessage(result.answer.text, "assistant", result.answer.citations);
+    if (result.answer) addMessage(result.answer.text, "assistant", result.answer.citations, result.answer.tool_trace || []);
   } catch (error) {
     status.textContent = error.message;
     if (action === "chat") addMessage(error.message, "assistant");

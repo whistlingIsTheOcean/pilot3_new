@@ -239,3 +239,9 @@ MetaPath2Vec 训练和召回／重排的批量实验使用实验室 GPU，数据
 - **交付。** 展示一条完整的「搜索 → 追问 → 有证据回答 → 收藏或更正偏好 → 同候选池排序变化」和一条反例。保存在线来源及可回放的样本，按课程要求归档展示材料、代码和 AI 使用说明。每个实现改动更新相关测试，通过验证后独立提交。记录实际运行和测得的范围。
 
 参考实现与研究 [PaSa](https://github.com/bytedance/pasa) · [PaperQA2](https://github.com/Future-House/paper-qa) · [OpenScholar](https://github.com/AkariAsai/OpenScholar) · [HippoRAG 2](https://proceedings.mlr.press/v267/gutierrez25a.html) · [LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence) · [Graphiti](https://github.com/getzep/graphiti) · [PyG MetaPath2Vec](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.nn.models.MetaPath2Vec.html)
+# 正文工具问答实施（2026-11-29，用户已确认）
+
+- 在既有问答前增加受控正文检索：确认 arXiv 身份，HTML 优先、PDF 回退，按章节缓存和语义检索。
+- 提供章节目录与段落检索 JSON 工具协议，模型最多三轮选择工具；工具只能查询本轮论文，结果绑定来源与偏移。无模型时直接检索原问题并展示原文。
+- 沿用逐条引用和支持性检查；保留正文不可用提示。新增离线契约测试与真实 arXiv 获取/问答验证，原搜索排序不变。
+- 已实现并验证：136 项 Python 测试完成（2 项跳过），前端收藏测试与 JavaScript 语法检查通过。真实 arXiv 1706.03762 HTML 段落检索和 PDF 15 页文本读取成功；经项目模型 API 对中文优化器/学习率/warmup 问题生成正文引用回答，命中 5.3 Optimizer，结果保存于运行数据目录 paper-text/validation-attention-20261129T135544Z.json。这是功能验证样例，不是整体问答质量评测。

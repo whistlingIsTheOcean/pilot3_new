@@ -33,6 +33,7 @@ class QueryLog:
                                    for paper in run[name]]
             if answer := result.get("answer"):
                 entry.update(answer_run_id=result.get("answer_run_id"),
+                             tool_trace=answer.get("tool_trace", ()),
                              cited_paper_ids=tuple(dict.fromkeys(item["paper_id"] for item in answer["citations"])),
                              missing_evidence=answer["missing_evidence"], extractive=answer["extractive"])
             if result.get("reply"):

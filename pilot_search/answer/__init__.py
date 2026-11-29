@@ -64,6 +64,7 @@ class Answer:
     missing_evidence: tuple[str, ...] = ()
     refinement: EvidenceRefinement | None = None
     extractive: bool = False
+    tool_trace: tuple[dict, ...] = ()
 
 
 def _model_snippet(snippet: EvidenceSnippet) -> dict[str, object]:

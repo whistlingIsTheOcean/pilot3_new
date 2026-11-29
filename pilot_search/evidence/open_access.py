@@ -82,7 +82,10 @@ class ArticleParser(HTMLParser):
             if method_level is not None:
                 end = positions[index + 1][2] if index + 1 < len(positions) else len(text)
                 sections.append(MethodSection(title, heading_end + 1, end, priority=2 if method_level == 2 else 1))
-        return ContentDocument(url, text, method_sections=tuple(sections))
+        all_sections = tuple(MethodSection(title, heading_end + 1,
+            positions[index + 1][2] if index + 1 < len(positions) else len(text))
+            for index, (_, title, _, heading_end) in enumerate(positions))
+        return ContentDocument(url, text, method_sections=tuple(sections), sections=all_sections)
 
 
 @lru_cache(maxsize=64)

@@ -57,6 +57,7 @@ class ContentDocument:
     text: str
     kind: SourceKind = "full_text"
     method_sections: tuple[MethodSection, ...] = ()
+    sections: tuple[MethodSection, ...] = ()
 
 
 ContentFetcher = Callable[[Paper], Sequence[ContentDocument]]
