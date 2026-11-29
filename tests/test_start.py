@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -8,6 +11,21 @@ from scripts import start
 
 
 class LauncherTests(unittest.TestCase):
+    def test_launcher_wins_over_external_scripts_package(self):
+        with TemporaryDirectory() as directory:
+            external = Path(directory) / "scripts"
+            external.mkdir()
+            (external / "__init__.py").write_text(
+                "raise RuntimeError('external scripts package was imported')", encoding="utf-8",
+            )
+            env = dict(os.environ, PYTHONPATH=directory)
+            result = subprocess.run(
+                [sys.executable, "-B", "-m", "scripts.start", "--help"],
+                cwd=start.ROOT, env=env, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--setup-only", result.stdout)
+
     def test_uses_native_wheel_platforms(self):
         self.assertTrue(start.supported_platform("Windows", "AMD64"))
         self.assertTrue(start.supported_platform("Darwin", "arm64"))
