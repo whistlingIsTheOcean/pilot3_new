@@ -1,5 +1,65 @@
 # 搜索与论文助手指引
 
+## 现场展示脚本
+
+先展示收藏前后，再演示正文追问和图谱多跳。建议用隐私窗口从空收藏开始，主结果先保留默认的 10 篇。准备服务见[解压后启动](#解压后启动)。以下名次是实测记录，现场候选会随数据源、检索计划和本地缓存变化。
+
+### 1. 收藏前后对照
+
+在左侧搜索 `diffusion models for image generation`。先关闭「使用我的兴趣」，找出主结果的 *Cascaded Diffusion Models for High Fidelity Image Generation* 和多跳栏的 *Exemplar VAEs for Exemplar based Generation and Data Augmentation*。
+
+1. 只收藏 *Cascaded Diffusion*。等星标保存后，打开「使用我的兴趣」。保持当前搜索结果，直接看重排。
+2. 实测被收藏的论文从主结果第 **2 → 1**，未收藏的 *Exemplar VAEs* 从多跳第 **5 → 4**。展开「检索词、约束与来源」确认收藏依据，在候选卡片上找「兴趣 PPR 提升」。
+3. 取消收藏，再关闭、打开「使用我的兴趣」。实测两栏都恢复了初始顺序。
+
+Graphiti 保存和读取收藏。后端用收藏论文作为兴趣 PPR 的重启种子，在本轮论文图上计算加分。未收藏论文也可能得到加分。原排名分差较大时，加分可能不足以换位。
+
+#### 三条备用收藏演示
+
+沿用上面的操作，每轮只收藏表中指定的一篇。下面三组用在线候选做对照，关闭了 LLM 规划和本地缓存召回以固定比较条件。第一组实测了 Graphiti 的写入、读取和取消；后两组在各自固定的候选池里切换收藏种子。
+
+| 搜索框输入 | 收藏哪篇 | 实测变化 |
+|---|---|---|
+| `transformer for time series prediction` | *Adversarial Sparse Transformer for Time Series Forecasting* | **主结果第 10 → 第 1**。Graphiti 收藏写入、读取和重排均已验证。取消收藏后，主结果顺序恢复。 |
+| `robot manipulation vision language action` | *A Survey on Vision-Language-Action Models for Embodied AI* | **主结果第 3 → 第 1**，原第 1 名 *RT-2* 退到第 2。此轮多跳栏为空，主列表仍能重排。 |
+| `graph neural network recommendation` | *Hybrid-Order Gated Graph Neural Network for Session-Based Recommendation* | **主结果第 10 → 第 2**，原第 1 名 *DGRec* 保持第 1。 |
+
+### 2. 多轮追问同一篇论文的正文
+
+左侧搜索 `Attention Is All You Need`，确认同名论文的实际序号。下面按第 1 篇写。把两句分别输进右侧聊天框。
+
+```text
+读原论文，主结果第1篇训练时用了什么优化器？warmup 是多少步？
+```
+
+```text
+继续查主结果第1篇的正文：学习率在 warmup 期间怎么变化，之后又怎么衰减？请给出依据。
+```
+
+第一轮看 **Adam、4000 步**，第二轮看**线性升高，之后按训练步数平方根的倒数衰减**。展开「正文检索过程」与引用，核对 **§5.3 Optimizer**。这些答案已由正文问答实测取得。 [arXiv 正文](https://arxiv.org/html/1706.03762)
+
+### 3. 找到指定论文和同作者工作，再跨两栏提问
+
+在同一对话的右侧逐句输入。
+
+```text
+给我Octo以及同作者的论文
+```
+
+```text
+Octo和多跳搜索第一篇各解决了什么问题？
+```
+
+第一轮看左侧的 Octo 锚点和多跳卡片里的「共享作者」路径。第二轮看右侧是否分别解读 Octo 和当前多跳栏第 1 篇，并附上对应证据。此前实测多跳第 1 篇是 *DROID*，提问时以当前列表为准。
+
+### 短演示备选
+
+| 功能 | 输入和操作 | 看哪里 |
+|---|---|---|
+| 作者消歧与追加约束 | 先搜 `Hongjie Fang 2022年以后的论文`。选代表作为 *Learning Dexterous Manipulation with Quantized Hand State* 的身份。再在同一对话问 `vla领域，Hongjie Fang 2022年以后的论文`。 | 检索计划沿用确认的作者和日期，再加 VLA 主题。此前第二轮返回零条。 |
+| CS-KG 方法发现 | 左侧搜 `How can neural networks model temporal sequences?`。 | 展开「CS-KG 方法与来源论文」，查看任务、方法和论文来源。 |
+| 数量切换与阅读推荐 | 左侧搜 `transformer`，把主结果从 10 切到 40。标记一篇已读，点「选一组 4 篇」。 | 展示同一轮结果的数量切换、论文社群图与覆盖增益。还可问 `这些入选论文各自解决了什么问题？`，点「只问入选论文」。 |
+
 ## 原文段落问答
 
 先搜索并确认目标论文，再在右侧问“读原论文，第一篇训练时使用什么优化器？”；也可选入论文后用“只问入选论文”。问答会尝试定位该论文的 arXiv 版本、读取 HTML 或 PDF 文本层，并检索相关正文段落。看回答下方“正文检索过程”和引用的“正文/章节”标记，可判断是否真正取得全文证据。没有核验到 arXiv 版本或正文不可读时会说明原因，不把摘要当作已读取全文。
