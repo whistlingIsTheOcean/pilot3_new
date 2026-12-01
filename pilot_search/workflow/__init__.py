@@ -26,6 +26,10 @@ from pilot_search.retrieval import CandidatePool, merge_candidates, retrieve
 from pilot_search.transport import DataSourceError
 
 
+PRIMARY_RESULT_LIMITS = (10, 20, 30, 40)
+RELATED_RESULT_LIMIT = 8
+
+
 class DiscoveryState(TypedDict, total=False):
     draft: IntentDraft
     terms: tuple[str, ...]
@@ -54,6 +58,20 @@ class SearchRun:
     notices: tuple[str, ...] = ()
     interest_sources: tuple[str, ...] = ()
     recall_model: str | None = None
+    primary_limit: int = PRIMARY_RESULT_LIMITS[0]
+    ranked_primary_ids: tuple[str, ...] = ()
+    ranked_related_ids: tuple[str, ...] = ()
+
+    def with_primary_limit(self, limit):
+        if limit == self.primary_limit:
+            return self
+        papers = {paper.id: paper for paper in self.pool.papers}
+        primary_ids = self.ranked_primary_ids[:limit]
+        shown = set(primary_ids)
+        related_ids = tuple(paper_id for paper_id in self.ranked_related_ids if paper_id not in shown)
+        return replace(self, primary_limit=limit,
+                       acemap_results=tuple(papers[paper_id] for paper_id in primary_ids),
+                       multi_hop_results=tuple(papers[paper_id] for paper_id in related_ids[:RELATED_RESULT_LIMIT]))
 
 
 class ResearchService:
@@ -157,7 +175,7 @@ class ResearchService:
             if not plan.author_selections:
                 if scope:
                     plan = replace(plan, queries=(*plan.queries, ""))
-                pool = retrieve(self.acemap, plan, Expansion())
+                pool = retrieve(self.acemap, plan, Expansion(), online_limit=PRIMARY_RESULT_LIMITS[-1])
                 if not pool.papers:
                     pool = replace(pool, notices=(*pool.notices, "未找到同时符合所选作者、日期与指定主题的论文。"))
             return self._rank_run(text, plan, anchors, pool, (), (), parent, self.setup_notices, interests,
@@ -187,7 +205,8 @@ class ResearchService:
             expansion = combine_expansions(
                 discovered["evidence"], self.graph.expand(anchors.seeds[:3], remaining_relations),
             )
-        pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index, arxiv=self.arxiv)
+        pool = retrieve(self.acemap, plan, expansion, local_index=self.local_index, arxiv=self.arxiv,
+                        online_limit=PRIMARY_RESULT_LIMITS[-1])
         if (plan.date_from or plan.date_to) and not pool.channels.get("semopenalex") and not follow_up:
             online = {paper_id for channel, ids in pool.channels.items() if channel.startswith("acemap:") for paper_id in ids}
             hits = tuple((paper, plan.queries[0]) for paper in pool.papers if paper.id in online)[:12]
@@ -226,7 +245,7 @@ class ResearchService:
         anchors = AnchorCandidates(run.anchors.seeds + seeds, run.anchors.method_paths, run.anchors.notices)
         return self._rank_run(
             run.query, run.plan, anchors, pool, run.conditions, run.attempted_terms, run.run_id, (), interests,
-            preserve_main=run.acemap_results,
+            preserve_main=run.ranked_primary_ids or tuple(paper.id for paper in run.acemap_results),
         )
 
     def paper_relations(self, text, request, displayed, *, parent=None, interests=None):
@@ -266,7 +285,7 @@ class ResearchService:
         return self._rank_run(
             request.topic or anchor.title, plan, AnchorCandidates(seeds), pool, (), (), parent,
             (*self.setup_notices, *notices), interests,
-            preserve_main=(anchor,), report_empty_paths=bool(request.relation),
+            preserve_main=(anchor.id,), report_empty_paths=bool(request.relation),
         )
 
     def rerank(self, run, focus, *, plan=None, conditions=(), interests=None):
@@ -366,28 +385,32 @@ class ResearchService:
             )}
             ordered = [paper for paper in ordered if paper.id in satisfied]
         primary_ids = set().union(*(set(ids) for name, ids in pool.channels.items() if name != "semopenalex"))
-        main = tuple(paper for paper in ordered if paper.id in primary_ids)[:10]
+        main = tuple(paper for paper in ordered if paper.id in primary_ids)
         if preserve_main is not None:
-            main = tuple(paper for paper in preserve_main if paper.id in {item.id for item in main})
-        main_ids = {paper.id for paper in main}
-        related = tuple(
-            paper for paper in ordered
-            if paper.id not in main_ids and paper.id in pool.channels.get("semopenalex", ())
-        )[:8]
-        if not related and report_empty_paths:
+            eligible_main = {paper.id: paper for paper in main}
+            main = tuple(eligible_main[paper_id] for paper_id in preserve_main if paper_id in eligible_main)
+        shown_main = main[:PRIMARY_RESULT_LIMITS[0]]
+        main_ids = {paper.id for paper in shown_main}
+        graph_ids = set(pool.channels.get("semopenalex", ()))
+        related = tuple(paper for paper in ordered if paper.id in graph_ids)
+        shown_related = tuple(paper for paper in related if paper.id not in main_ids)[:RELATED_RESULT_LIMIT]
+        if not shown_related and report_empty_paths:
             notices = (*notices, "本轮没有找到符合检索条件的关联论文。" if anchors.seeds or "selected_work" in pool.channels
                        else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
         return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
-                              attempted, parent, notices, main=main, related=related, interest_sources=interest_sources,
+                              attempted, parent, notices, main=shown_main, related=shown_related,
+                              interest_sources=interest_sources, ranked_primary_ids=tuple(paper.id for paper in main),
+                              ranked_related_ids=tuple(paper.id for paper in related),
                               recall_model=getattr(self.local_index, "model_id", None) if pool.channels.get("local_vector") else None)
 
     @staticmethod
     def _snapshot(text, plan, anchors, pool, ranking, assessments, conditions, attempted,
-                  parent, notices, *, main=(), related=(), interest_sources=(), recall_model=None):
+                  parent, notices, *, main=(), related=(), interest_sources=(), recall_model=None,
+                  ranked_primary_ids=(), ranked_related_ids=()):
         return SearchRun(
             uuid4().hex, parent, text, plan, anchors, pool, main, related, ranking, assessments,
             conditions, attempted, tuple(dict.fromkeys((*notices, *plan.notices, *pool.notices))), interest_sources,
-            recall_model,
+            recall_model, ranked_primary_ids=ranked_primary_ids, ranked_related_ids=ranked_related_ids,
         )
 
 

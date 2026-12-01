@@ -2,6 +2,10 @@ const searchForm = document.querySelector("#search-form");
 const chatForm = document.querySelector("#chat-form");
 const personalized = document.querySelector("#personalized");
 const thinking = document.querySelector("#thinking");
+const primaryLimit = document.querySelector("#primary-limit");
+const primaryLimitKey = "acemap-research-primary-limit";
+const savedPrimaryLimit = localStorage.getItem(primaryLimitKey);
+primaryLimit.value = ["10", "20", "30", "40"].includes(savedPrimaryLimit) ? savedPrimaryLimit : "10";
 thinking.checked = localStorage.getItem("acemap-research-thinking") === "true";
 thinking.addEventListener("change", () => localStorage.setItem("acemap-research-thinking", thinking.checked));
 const status = document.querySelector("#status");
@@ -56,7 +60,7 @@ async function request(action, options) {
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
       user_id: userId, session_id: sessionId, run_id: currentRun?.run_id,
-      personalized: personalized.checked, thinking: thinking.checked, ...options,
+      personalized: personalized.checked, thinking: thinking.checked, primary_limit: Number(primaryLimit.value), ...options,
     }),
   });
   const result = await response.json();
@@ -297,11 +301,12 @@ function addMessage(text, role, citations = [], toolTrace = []) {
 async function execute(action, options) {
   if (pending) return;
   pending = true;
-  const controls = [searchForm.querySelector("button"), chatForm.querySelector("button"), newChat, personalized, thinking,
+  const controls = [searchForm.querySelector("button"), chatForm.querySelector("button"), newChat, personalized, thinking, primaryLimit,
     document.querySelector("#pick-one"), document.querySelector("#pick-four"), selectionForm.querySelector("button"),
     ...document.querySelectorAll("[data-read-button]")];
   for (const control of controls) control.disabled = true;
-  status.textContent = action === "answer_selection" || action === "chat" ? "正在处理问题…" : "正在检索并核对证据…";
+  status.textContent = action === "display_limit" ? "正在更新显示数量…" :
+    action === "answer_selection" || action === "chat" ? "正在处理问题…" : "正在检索并核对证据…";
   try {
     const result = await request(action, options);
     if (result.reading) reading = result.reading;
@@ -321,9 +326,11 @@ async function execute(action, options) {
     if (result.reply && action === "chat") addMessage(result.reply, "assistant");
     if (result.reply && action === "search" && !result.run) status.textContent = result.reply;
     if (result.answer) addMessage(result.answer.text, "assistant", result.answer.citations, result.answer.tool_trace || []);
+    return true;
   } catch (error) {
     status.textContent = error.message;
     if (action === "chat") addMessage(error.message, "assistant");
+    return false;
   } finally {
     pending = false;
     for (const control of controls) control.disabled = false;
@@ -347,6 +354,14 @@ for (const [form, input, action] of [
 
 personalized.addEventListener("change", () => {
   if (currentRun) execute("rerank", {});
+});
+
+primaryLimit.addEventListener("change", async () => {
+  if (currentRun && !await execute("display_limit", {})) {
+    primaryLimit.value = String(currentRun.primary_limit);
+    return;
+  }
+  localStorage.setItem(primaryLimitKey, primaryLimit.value);
 });
 
 newChat.addEventListener("click", () => {

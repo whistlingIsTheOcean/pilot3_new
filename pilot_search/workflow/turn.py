@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from pilot_search.evidence import asks_for_full_text, asks_for_method
-from pilot_search.planning.paper_relations import PaperRelationRequest, relation_request
+from pilot_search.planning.paper_relations import POSITION, PaperRelationRequest, paper_ordinal, relation_request
 from pilot_search.query.research import AuthorPublicationRequest, author_publication_request, exact_year, explicit_topic
 
 
@@ -12,7 +12,7 @@ _RESULT_SCOPE = re.compile(
     r"这些(?:论文|结果)|上述|当前(?:列表|结果)|这[几两三]篇|它们|上面|前[两二三]篇|"
     r"\b(?:these papers|both papers|the results|them|the above)\b", re.I,
 )
-_ORDINAL = re.compile(r"第\s*([一二三四五六七八九十]|\d+)\s*篇|\b(first|second|third|fourth|fifth)\s+paper\b", re.I)
+_ORDINAL = re.compile(rf"{POSITION.pattern}|\b(first|second|third|fourth|fifth)\s+paper\b", re.I)
 _CONTENT = re.compile(r"讲了|解决了?什么|对比|比较|用了?什么|(?:论文|文献).{0,8}(?:怎么|为何)", re.I)
 _CATALOG = re.compile(
     r"(?:论文|文献|成果).{0,12}(?:有哪些|有哪几|推荐)|(?:给我|找|想要|我要|有哪些).{0,48}(?:论文|文献|成果)"
@@ -51,9 +51,8 @@ def interpret_turn(query):
     paper = relation_request(query)
     words = "first second third fourth fifth".split()
     ordinals = tuple(
-        int(chinese) if chinese.isdecimal() else "一二三四五六七八九十".index(chinese) + 1
-        if chinese else words.index(english.lower()) + 1
-        for chinese, english in _ORDINAL.findall(query)
+        paper_ordinal(number) if number else words.index(english.lower()) + 1
+        for number, english in _ORDINAL.findall(query)
     )
     references_pane = bool(_RESULT_SCOPE.search(query))
     wants_publications = bool(author or (

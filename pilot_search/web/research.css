@@ -36,6 +36,17 @@ button { border-radius: 0.5rem; border: 1px solid var(--accent); background: var
 button:disabled { opacity: 0.6; cursor: wait; }
 .secondary { background: #fff; color: var(--accent); border-color: var(--border); }
 .interest-toggle { display: inline-flex; gap: 0.4rem; align-items: center; margin-top: 0.8rem; color: var(--muted); }
+.primary-limit { display: inline-flex; margin: 0.55rem 0 0 0.4rem; vertical-align: middle; }
+.primary-limit select {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  padding: 0.26rem 0.38rem;
+}
+.primary-limit select:hover, .primary-limit select:focus-visible { border-color: var(--accent); }
 ol { margin: 0; padding-left: 1.5rem; }
 .results { margin-top: 1.5rem; }
 .results li { padding: 0.8rem 0.5rem; border-bottom: 1px solid var(--border); }

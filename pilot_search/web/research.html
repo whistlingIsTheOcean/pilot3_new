@@ -23,6 +23,15 @@
       <button type="button" class="example-query secondary" id="community-example">用“知识图谱推荐”试看社群图</button>
       <label class="interest-toggle"><input id="personalized" type="checkbox"> 使用我的兴趣</label>
       <label class="interest-toggle"><input id="thinking" type="checkbox"> 深度思考（High）</label>
+      <label class="primary-limit">
+        <span class="sr-only">主结果显示数量</span>
+        <select id="primary-limit">
+          <option value="10">前 10 篇</option>
+          <option value="20">前 20 篇</option>
+          <option value="30">前 30 篇</option>
+          <option value="40">前 40 篇</option>
+        </select>
+      </label>
       <p id="status" role="status" aria-live="polite"></p>
       <section id="author-choices" aria-live="polite"></section>
       <details id="plan" hidden><summary>检索词、约束与来源</summary><p></p></details>

@@ -12,7 +12,7 @@ from pilot_search.evidence import ContentDocument
 from pilot_search.graph.expansion import Anchor, Expansion, GraphPath
 from pilot_search.graph.snapshot import GraphSnapshot
 from pilot_search.models import AuthorOption, Paper, SearchPlan
-from pilot_search.planning.research import plan_terms
+from pilot_search.planning.research import AnchorCandidates, plan_terms
 from pilot_search.query.research import parse
 from pilot_search.retrieval import merge_candidates
 from pilot_search.retrieval.arxiv import ArxivClient
@@ -177,6 +177,65 @@ class ResearchContractsTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("langgraph"), "research LangGraph dependency")
 class LangGraphWorkflowTests(unittest.TestCase):
+    def test_primary_display_limit_grows_current_snapshot_and_keeps_chat_positions(self):
+        papers = tuple(Paper(f"p{i:02}", f"Transformer paper {i:02}", abstract="It uses attention.")
+                       for i in range(1, 46))
+        acemap = Mock()
+        acemap.search.side_effect = lambda query, limit, page=1, **filters: papers[(page - 1) * limit:page * limit]
+        service = ResearchService(acemap=acemap, graph=FakeGraph())
+        session = ResearchSession(service)
+        self.addCleanup(session.reading.db.close)
+        browser = {"user_id": "a" * 32, "session_id": "b" * 32}
+
+        first = session.request("search", {**browser, "query": "Transformer forecasting"})["run"]
+        self.assertEqual(len(first["acemap_results"]), 10)
+        self.assertTrue(any(call.args[1] == 40 for call in acemap.search.call_args_list))
+        calls = acemap.search.call_count
+        resized = first
+        for size in (20, 30, 40, 10, 40):
+            resized = session.request("display_limit", {
+                **browser, "run_id": resized["run_id"], "primary_limit": size,
+            })["run"]
+            self.assertEqual(len(resized["acemap_results"]), size)
+            self.assertEqual(resized["acemap_results"][:10], first["acemap_results"])
+        self.assertEqual(acemap.search.call_count, calls)
+
+        target = resized["acemap_results"][19]["id"]
+        with patch.object(service, "answer", wraps=service.answer) as answer:
+            result = session.request("chat", {
+                **browser, "run_id": resized["run_id"], "query": "主结果第二十篇用了什么方法？",
+            })
+            self.assertIn("answer", result)
+            self.assertEqual(answer.call_args.args[2], (target,))
+            answer.reset_mock()
+            result = session.request("chat", {
+                **browser, "run_id": first["run_id"], "query": "主结果第20篇用了什么方法？",
+            })
+            self.assertIn("超出", result["reply"])
+            answer.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "显示数量"):
+            session.request("display_limit", {**browser, "run_id": resized["run_id"], "primary_limit": 11})
+
+        reranked = session.request("rerank", {**browser, "run_id": resized["run_id"]})["run"]
+        self.assertEqual(len(reranked["acemap_results"]), 40)
+
+    def test_primary_display_limit_keeps_date_constraints_and_deduplicates_panes(self):
+        papers = tuple(Paper(f"p{i:02}", f"Transformer paper {i:02}", publication_date="2025")
+                       for i in range(1, 13))
+        expired = replace(papers[0], id="expired", publication_date="2023")
+        graph_only = replace(papers[0], id="related", title="Related transformer work")
+        plan = SearchPlan(("Transformer",), "2024-01-01", None, (), (), "relevance")
+        pool = merge_candidates({"acemap:Transformer": (*papers, expired),
+                                 "semopenalex": (papers[-1], graph_only)}, (), plan)
+        service = ResearchService(acemap=Mock(), graph=FakeGraph())
+        run = service._rank_run("Transformer", plan, AnchorCandidates(), pool, (), (), None, (), None)
+        expanded = run.with_primary_limit(40)
+        self.assertEqual(len(expanded.acemap_results), 12)
+        self.assertEqual(expanded.multi_hop_results, (graph_only,))
+        self.assertNotIn(expired, expanded.acemap_results)
+        self.assertEqual(expanded.with_primary_limit(10).acemap_results, run.acemap_results)
+        self.assertEqual(expanded.with_primary_limit(10).multi_hop_results, run.multi_hop_results)
+
     def setUp(self):
         self.completion = ScriptedCompletion()
         self.acemap = FakeAcemap()

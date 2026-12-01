@@ -18,7 +18,10 @@ REFERENCES = re.compile(r"参考文献|引用了哪些|\breferences of\b", re.I)
 CITED_BY = re.compile(r"引用(?:了)?(?:这篇|《)|(?:哪些|谁).{0,8}引用|\b(?:cited by|papers citing)\b", re.I)
 MENTIONS = re.compile(r"(?:明确)?提[到及]|\b(?:papers mentioning|mentioning)\b", re.I)
 PAPER_LOOKUP = re.compile(r"这篇|(?:没|未)显示|找不到")
-POSITION = re.compile(r"第\s*([一二三四五六七八九十]|\d+)\s*篇")
+_DIGITS = "一二三四五六七八九"
+POSITION = re.compile(rf"第\s*(?P<number>[{_DIGITS}]?十[{_DIGITS}]?|[{_DIGITS}]|\d+)\s*篇")
+PANE_POSITION = re.compile(rf"(?P<pane>主结果(?:栏)?|多跳(?:搜索|结果)?(?:栏)?|关联(?:论文|结果)(?:栏)?)"
+                           rf"\s*(?:的\s*)?{POSITION.pattern}")
 SUMMARY = re.compile(r"讲了什么|说了什么|概述|总结|用[了的]什么方法|\bsummarize\b", re.I)
 NAMED_PAPER = re.compile(
     r"([A-Za-zπ][A-Za-z0-9_.₀₁₂₃₄₅₆₇₈₉-]*)\s*(?:这篇|的(?:作者|后续|同作者)|同作者|以及|和|跟|呢)", re.I,
@@ -42,10 +45,20 @@ class PaperRelationRequest:
     after_anchor: bool
     summarize: bool
     topic: str | None = None
+    pane: str | None = None
 
     @property
     def same_topic(self):
         return self.relation == "shared_author" and (self.after_anchor or self.topic is not None)
+
+
+def paper_ordinal(number):
+    if number.isdecimal():
+        return int(number)
+    tens, separator, ones = number.partition("十")
+    if separator:
+        return (1 + _DIGITS.index(tens) if tens else 1) * 10 + (1 + _DIGITS.index(ones) if ones else 0)
+    return 1 + _DIGITS.index(number)
 
 
 def relation_request(query):
@@ -66,9 +79,10 @@ def relation_request(query):
     topic = explicit_topic(query)
     after_anchor = relation != "references" and bool(follow_up or re.search(r"不早于", query))
     if position and not (quoted or doi):
-        label = position[1]
-        index = int(label) if label.isdecimal() else "一二三四五六七八九十".index(label) + 1
-        return PaperRelationRequest(None, index, relation, after_anchor, bool(SUMMARY.search(query)), topic)
+        index = paper_ordinal(position["number"])
+        scoped = next((match for match in PANE_POSITION.finditer(query) if match.end() == position.end()), None)
+        pane = (("primary" if scoped["pane"].startswith("主结果") else "multi_hop") if scoped else None)
+        return PaperRelationRequest(None, index, relation, after_anchor, bool(SUMMARY.search(query)), topic, pane)
     name = paper_identifier(query) or (
         doi[0].rstrip(",.;") if doi else (quoted[1] or quoted[2]) if quoted else named[1] if named else None
     )
