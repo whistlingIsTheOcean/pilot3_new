@@ -19,6 +19,7 @@ openai==3.60.0
 orjson==3.13.0
 ormsgpack==1.13.1
 posthog==8.4.0
+pypdf==6.4.0
 python-dotenv==1.2.4
 pytz==2026.6
 relate-db==1.0.1
