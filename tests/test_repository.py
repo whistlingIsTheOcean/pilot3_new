@@ -26,9 +26,10 @@ class RepositoryTests(unittest.TestCase):
 
     def test_user_guide_explains_first_install_without_presenter_notes(self):
         guide = (REPOSITORY / 'README.md').read_text(encoding='utf-8').split('<!-- CONSOLIDATED_REFERENCE_ARCHIVE -->')[0]
-        for required in ('环境配置（首次使用）', 'Add python.exe to PATH',
+        for required in ('环境配置（备用）', '交付项目附带 `.venv`',
+                         '.\\.venv\\Scripts\\python.exe -B -m scripts.start', 'Add python.exe to PATH',
                          'py -3.12 --version', 'py -3.12 -B -m scripts.start --setup-only',
-                         '无需提前创建或激活虚拟环境'):
+                         '.venv-rebuilt', '无需提前创建或激活虚拟环境'):
             self.assertIn(required, guide)
         self.assertNotIn('讲解重点', guide)
         self.assertNotIn('背诵', guide)

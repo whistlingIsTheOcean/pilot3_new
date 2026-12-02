@@ -4,30 +4,44 @@
 
 ## 1. 安装与启动
 
-### 环境配置（首次使用）
+### 使用随附环境启动
 
-项目不附带 Python 或 `.venv`，首次使用请按以下顺序准备：
+交付项目附带 `.venv`。在项目根目录打开 PowerShell，优先使用随附的 Python 启动：
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.start
+```
+
+启动器复用已有环境和模型，检查并补齐缺失依赖后打开网页，默认地址为 **http://127.0.0.1:8011/**。保持终端打开，停止服务按 `Ctrl+C`。如端口被占用，在命令末尾加 `--port 8012`。
+
+随附 `.venv` 可用时，无需重新创建环境。虚拟环境与操作系统及基础 Python 有关联；若迁移后提示找不到 Python、解释器无法启动，或使用其他操作系统，请按下节配置备用环境。Git 源码副本也可能没有随附环境。
+
+### 环境配置（备用）
+
+仅在随附 `.venv` 不可用、依赖缺失或从源码安装时使用以下步骤：
 
 1. **安装 Python**：需要 64 位 CPython 3.11–3.13，推荐 3.12。Windows 可从 [Python 官网](https://www.python.org/downloads/)下载安装器，安装时勾选 **Add python.exe to PATH**；macOS 安装对应 Apple Silicon 的 Python；Linux 安装发行版提供的 Python 和 `venv` 组件，例如 Ubuntu/Debian 的 `python3-venv`（确保 Python 版本符合要求）。
 2. **确认解释器**：重新打开终端，Windows 执行 `py -3.12 --version`，macOS/Linux 执行 `python3 --version`。应显示受支持的 Python 版本。电脑上同时安装多个 Python 时，可用下方的显式解释器命令。
 3. **解压或克隆完整项目**：在含 `Start.ps1`、`scripts/` 和 `pilot_search/` 的项目根目录打开终端。不要只复制单个启动脚本。
-4. **首次联网准备**：运行下方一键启动命令，脚本会自动创建项目内 `.venv`，安装依赖、spaCy 英文模型及缺失的 BGE-small 权重。无需提前创建或激活虚拟环境；也无需手动安装系统 CUDA。默认本地编码模型使用 CPU，生成回答调用配置的在线 API。
+4. **联网准备备用环境**：使用下方命令在 `.venv-rebuilt` 中创建环境，安装依赖、spaCy 英文模型及缺失的 BGE-small 权重。无需提前创建或激活虚拟环境，也无需删除随附 `.venv` 或手动安装系统 CUDA。默认本地编码模型使用 CPU，生成回答调用配置的在线 API。
 
-Windows 指定 Python 3.12，且只准备环境、暂不启动网页：
+Windows 指定 Python 3.12，且只准备备用环境、暂不启动网页：
 
 ```powershell
+$env:PILOT3_ENV = Join-Path (Get-Location) ".venv-rebuilt"
 py -3.12 -B -m scripts.start --setup-only
 ```
 
 macOS/Linux 对应命令：
 
 ```bash
+export PILOT3_ENV="$PWD/.venv-rebuilt"
 python3 -B -m scripts.start --setup-only
 ```
 
-看到 `Pilot 3 environment ready` 表示准备完成，再按下一节启动。也可以省略 `--setup-only`，一次完成环境准备与启动。首次需要下载依赖和模型，请等待终端完成；后续会复用已有环境和文件。搜索和在线问答仍需要网络。已有 API Key 的用户可先完成下方 API 配置，再启动。
+看到 `Pilot 3 environment ready` 表示准备完成。在同一终端按下一节启动；以后使用备用环境时也需先设置上述 `PILOT3_ENV`。也可以省略 `--setup-only`，一次完成准备与启动。首次可能下载依赖和模型，后续复用已有文件。搜索和在线问答仍需要网络。
 
-### 启动网页
+### 通用启动入口
 
 在解压或克隆后的项目根目录（能看到 `Start.ps1` 的目录）打开终端：
 
