@@ -230,6 +230,8 @@ function renderRun(run) {
   plan.querySelector("p").textContent = [
     run.plan.queries.filter(Boolean).join(" / "),
     run.plan.topic_scope,
+    run.plan.required_method ? "核对方法 " + run.plan.required_method : null,
+    run.plan.subject_term ? "核对任务词根 " + run.plan.subject_term : null,
     run.plan.date_from || run.plan.date_to ? [run.plan.date_from || "不限", run.plan.date_to || "不限"].join(" 至 ") : null,
     "在线锚点查询 " + run.attempted_terms.filter(Boolean).join(" / "),
     run.ranking.length ? [
@@ -309,6 +311,13 @@ async function execute(action, options) {
     action === "answer_selection" || action === "chat" ? "正在处理问题…" : "正在检索并核对证据…";
   try {
     const result = await request(action, options);
+    if (result.favorite_change) {
+      const {favorite_key: key, favorite: enabled} = result.favorite_change;
+      if (enabled) favorites.add(key);
+      else favorites.delete(key);
+      localStorage.setItem("acemap-research-favorites", JSON.stringify([...favorites]));
+      refreshFavorites(key);
+    }
     if (result.reading) reading = result.reading;
     if (result.network) network = result.network;
     if (result.run) renderRun(result.run);

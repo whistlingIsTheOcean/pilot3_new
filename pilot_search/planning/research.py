@@ -7,7 +7,10 @@ from pilot_search.models import MethodPath
 from pilot_search.planning import AUTHOR_NOTICE, TOPIC_ALIASES, create_plan
 from pilot_search.planning.methods import discover
 from pilot_search.query.experiments import ModelUnavailable
-from pilot_search.query.research import IntentDraft, explicit_topic, paper_matches_topic, text_list
+from pilot_search.query.research import (
+    IntentDraft, explicit_topic, method_subject_term, paper_matches_method, paper_matches_subject,
+    paper_matches_topic, required_method, text_list,
+)
 from pilot_search.results.constraints import date_status
 from pilot_search.transport import DataSourceError
 
@@ -29,7 +32,7 @@ class AnchorCandidates:
     notices: tuple[str, ...] = ()
 
 
-def plan_terms(draft, alternatives=()):
+def plan_terms(draft, alternatives=(), *, limit=4):
     intent = draft.intent
     scope = explicit_topic(intent.raw)
     primary = intent.topic or intent.task or (" " if intent.kind == "author_works" else intent.raw)
@@ -40,7 +43,8 @@ def plan_terms(draft, alternatives=()):
         clean = clean_terms(term, intent)
         if scope and explicit_topic(clean) != scope:
             continue
-        method = _expand_aliases(intent.method_hint) if intent.method_hint else None
+        hint = required_method(intent.raw) or intent.method_hint
+        method = _expand_aliases(hint) if hint else None
         if method and not _contains(clean, method) and (not scope or _contains(intent.raw, method)):
             clean = f"{method} {clean}".strip()
         if clean and (not queries or len(set(text_words(clean))) > 1 or not _contains(queries[0], clean)) and not any(
@@ -49,7 +53,7 @@ def plan_terms(draft, alternatives=()):
             queries.append(clean)
     if scope and not any(text_words(term) == text_words(scope) for term in queries):
         queries.insert(1, scope)
-    return tuple(queries[:4]) or ("",)
+    return tuple(queries[:limit]) or ("",)
 
 
 def clean_terms(term, intent):
@@ -86,6 +90,8 @@ def _contains(text, phrase):
 def link(draft, terms, acemap, graph, *, local_index=None, can_link_tasks=True) -> AnchorCandidates:
     online, notices = {}, []
     scope = explicit_topic(draft.intent.raw)
+    method = required_method(draft.intent.raw)
+    subject = method_subject_term(draft.intent.raw, draft.intent.topic)
     for query in terms:
         if not query:
             continue
@@ -98,7 +104,8 @@ def link(draft, terms, acemap, graph, *, local_index=None, can_link_tasks=True) 
                     int(intent.date_to[:4]) if intent.date_to else 9999,
                 )
             for paper in acemap.search(query, 8, **filters):
-                if paper_matches_topic(paper, scope):
+                if (paper_matches_topic(paper, scope) and paper_matches_method(paper, method)
+                        and paper_matches_subject(paper, subject)):
                     online.setdefault(paper.id, (paper, query))
         except DataSourceError:
             notices.append("Acemap 在线找锚点失败，继续使用其余来源。")
@@ -111,7 +118,8 @@ def link(draft, terms, acemap, graph, *, local_index=None, can_link_tasks=True) 
                     notices.append("本地语义索引暂不可用。")
                     break
                 for paper in results:
-                    if paper_matches_topic(paper, scope):
+                    if (paper_matches_topic(paper, scope) and paper_matches_method(paper, method)
+                            and paper_matches_subject(paper, subject)):
                         online.setdefault(paper.id, (paper, query))
     try:
         primary = terms[0] if terms else ""
@@ -168,18 +176,21 @@ def new_refinement_terms(decision, draft, attempted):
     return tuple(terms)
 
 
-def compile_plan(draft: IntentDraft, anchors: AnchorCandidates, decision, acemap, choices):
+def compile_plan(draft: IntentDraft, anchors: AnchorCandidates, decision, acemap, choices, *, refinements=()):
     author_plan = create_plan(replace(draft.intent, kind="paper_search"), acemap, choices, semantic=False)
     alternatives = list(text_list(decision.get("terms")))
     if not draft.intent.method_hint:
         alternatives.extend(f"{path.method} {path.task}" for path in anchors.method_paths[:2])
-    queries = plan_terms(draft, alternatives) if not author_plan.author_selections else ()
+    queries = plan_terms(draft, alternatives, limit=6) if not author_plan.author_selections else ()
+    if queries and refinements:
+        queries = tuple(dict.fromkeys((*queries[:4], *refinements)))[:6]
     if draft.intent.kind == "author_works" and not draft.intent.topic and not author_plan.author_selections:
         queries = ("",)
     return replace(
         author_plan, queries=queries, method_paths=anchors.method_paths,
         notices=tuple(note for note in author_plan.notices if note != AUTHOR_NOTICE),
-        topic_scope=explicit_topic(draft.intent.raw),
+        topic_scope=explicit_topic(draft.intent.raw), required_method=required_method(draft.intent.raw),
+        subject_term=method_subject_term(draft.intent.raw, draft.intent.topic),
     )
 
 

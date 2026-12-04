@@ -39,6 +39,7 @@ class DiscoveryState(TypedDict, total=False):
     new_anchors: tuple[Anchor, ...]
     decision: dict
     round: int
+    refinements: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -157,7 +158,7 @@ class ResearchService:
             self.complete, can_refine=can_refine,
         )
         terms = new_refinement_terms(decision, state["draft"], state["attempted"]) if can_refine else ()
-        return {"terms": terms, "decision": decision}
+        return {"terms": terms, "decision": decision, "refinements": terms or state.get("refinements", ())}
 
     def search(self, text, *, context=None, author_choices=None, parent=None, interests=None, requested_relations=()):
         request = author_publication_request(text)
@@ -190,7 +191,8 @@ class ResearchService:
             return self._snapshot(text, plan, AnchorCandidates(), CandidatePool((), {}), (), (), (), (), parent, draft.notices)
         discovered = self.discover.invoke({"draft": draft, "terms": plan_terms(draft)})
         anchors = discovered["anchors"]
-        plan = compile_plan(draft, anchors, discovered["decision"], self.acemap, author_choices or {})
+        plan = compile_plan(draft, anchors, discovered["decision"], self.acemap, author_choices or {},
+                            refinements=discovered.get("refinements", ()))
         if plan.author_selections:
             return self._snapshot(
                 text, plan, anchors, CandidatePool((), {}), (), (), draft.conditions,
@@ -315,10 +317,10 @@ class ResearchService:
         if self.paper_tools is not None:
             body = self.paper_tools.retrieve(selected[:5], question, self.complete)
             if body.snippets:
-                # Prefer retrieved body passages; keep abstract only for papers without a body.
                 covered = {snippet.paper_id for snippet in body.snippets}
                 evidence = EvidenceBundle(evidence.paper_ids,
-                    body.snippets + tuple(s for s in evidence.snippets if s.paper_id not in covered), body.unavailable)
+                    body.snippets + tuple(s for s in evidence.snippets if s.kind == "abstract" or s.paper_id not in covered),
+                    body.unavailable)
             result = generate(question, evidence, complete=self.complete, paper_context=paper_context)
             notes = tuple(item.reason for item in body.unavailable)
             if notes:
@@ -395,8 +397,11 @@ class ResearchService:
         related = tuple(paper for paper in ordered if paper.id in graph_ids)
         shown_related = tuple(paper for paper in related if paper.id not in main_ids)[:RELATED_RESULT_LIMIT]
         if not shown_related and report_empty_paths:
-            notices = (*notices, "本轮没有找到符合检索条件的关联论文。" if anchors.seeds or "selected_work" in pool.channels
-                       else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
+            if plan.include_ids and not anchors.seeds:
+                notices = (*notices, "指定作者的作品清单未执行图谱扩展。")
+            elif not any(note.startswith("图谱返回了候选，其中 ") for note in pool.notices):
+                notices = (*notices, "本轮没有找到符合检索条件的关联论文。" if anchors.seeds or "selected_work" in pool.channels
+                           else "未能将候选论文链接到 SemOpenAlex，多跳结果暂为空。")
         return self._snapshot(text, plan, anchors, pool, scores.entries, assessments, conditions,
                               attempted, parent, notices, main=shown_main, related=shown_related,
                               interest_sources=interest_sources, ranked_primary_ids=tuple(paper.id for paper in main),

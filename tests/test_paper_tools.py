@@ -9,6 +9,23 @@ from pilot_search.query.experiments import ModelUnavailable
 
 
 class PaperToolTests(unittest.TestCase):
+    def test_invalid_tool_id_and_pdf_keep_fallback_available(self):
+        paper = Paper('arxiv:1706.03762', 'Attention Is All You Need')
+        doc = ContentDocument('https://arxiv.org/html/1706.03762', 'Training uses Adam optimization.')
+        with TemporaryDirectory() as folder:
+            tools = PaperTools(folder, encoder=lambda _: (_ for _ in ()).throw(ModelUnavailable('test')))
+            with patch('pilot_search.evidence.paper_tools._fetch', return_value=(doc,)):
+                bundle = tools.retrieve((paper,), 'optimization', lambda *_: {
+                    'calls': [{'tool': 'list_paper_sections', 'paper_id': []}],
+                })
+            self.assertTrue(bundle.snippets)
+        with TemporaryDirectory() as folder:
+            tools = PaperTools(folder)
+            with patch('pilot_search.evidence.paper_tools._fetch', return_value=()), \
+                 patch('pilot_search.evidence.paper_tools._read', return_value=b'%PDF-1.7\nMalformed'):
+                bundle = tools.retrieve((paper,), 'optimization')
+            self.assertFalse(bundle.snippets)
+            self.assertEqual(bundle.unavailable[0].paper_id, paper.id)
     def test_direct_identifiers_and_wrong_title_rejected(self):
         self.assertEqual(resolve_arxiv(Paper('x', 'Title', url='https://arxiv.org/pdf/1706.03762v7.pdf')), '1706.03762v7')
         atom = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/1706.03762v7</id><title>Wrong title</title><author><name>A Author</name></author></entry></feed>'

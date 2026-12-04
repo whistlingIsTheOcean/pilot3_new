@@ -48,10 +48,12 @@ def runtime_environment(root, source, *, system):
     env.setdefault("PILOT_SEARCH_GRAPHITI_DATABASE", str(data / "memory.relate"))
     env.setdefault("PILOT_SEARCH_GRAPHITI_EMBEDDER", str(models / "encoder"))
     for variable, relative in (
-        ("PILOT_SEARCH_GRAPH_SNAPSHOT", "graph/pilot-2080/graph.json"),
-        ("PILOT_SEARCH_GRAPH_VECTORS", "graph/pilot-2080/topic/embeddings.json"),
+        ("PILOT_SEARCH_GRAPH_SNAPSHOT", "graph.json"),
+        ("PILOT_SEARCH_GRAPH_VECTORS", "topic/embeddings.json"),
     ):
-        path = models / relative
+        path = models / "graph" / "pilot-2080" / relative
+        if not path.is_file():
+            path = root / "data" / "semopenalex" / relative
         if path.is_file():
             env.setdefault(variable, str(path))
     return env

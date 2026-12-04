@@ -64,6 +64,17 @@ class ResearchGraph:
 
 
 class PaperLookupTests(unittest.TestCase):
+    def test_conference_version_wins_after_identity_resolution_but_explicit_doi_is_exact(self):
+        from unittest.mock import Mock
+
+        conference = Paper("conference", "Example Network", doi="10.1234/conf.11", publication_date="2024-08-01",
+                           authors=("Same Author",), publication_kind="conference")
+        preprint = replace(conference, id="preprint", doi="10.48550/arxiv.2311.00001",
+                           publication_date="2023-11-01", publication_kind="preprint")
+        acemap = Mock()
+        acemap.search.return_value = (preprint, conference)
+        for query, paper in (("《Example Network》", conference), (preprint.doi, preprint)):
+            self.assertEqual(resolve_paper(acemap, None, relation_request(query), query, ()), paper)
     def test_combined_chinese_request_resolves_pi0_and_its_relation(self):
         query = "给我vla领域pi0以及其作者们的后续工作，时间不早于pi0"
         request = relation_request(query)

@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass, replace
 from datetime import date
+from difflib import SequenceMatcher
 
 from pilot_search.models import AuthorMention, QueryIntent
 from pilot_search.query import analyze, normalize_query
@@ -24,7 +25,12 @@ For requests about later work based on a named paper or model, lead the topic wi
 March 2024 means March 1 through March 31. In this project "after 2024" includes
 January 1, 2024 and "before 2024" includes December 31, 2024. Never invent dates, author IDs or evidence."""
 
-CHINESE_YEAR_BOUND = re.compile(r"(?<!\d)(20\d{2}|\d{2})\s*年?\s*(以后|之后|起|以前|之前)")
+CHINESE_YEAR_BOUND = re.compile(r"(?<![\d-])(20\d{2}|\d{2})\s*年?\s*(以后|之后|起|以前|之前)")
+YEAR_INTERVAL = re.compile(r"(?<![\d-])((?:19|20)\d{2})\s*年?\s*(?:到|至|[-–—~～])\s*((?:19|20)\d{2})\s*年?(?![\d-])")
+ISO_BOUND = re.compile(r"(?<!\d)((?:19|20)\d{2}-\d{2}-\d{2})\s*(以后|之后|起|以前|之前)")
+LATEST_ORDER = re.compile(r"从新到旧|按(?:发表)?(?:时间|日期)降序|最新(?:的放在?前面|优先)|newest\s+(?:to\s+oldest|first)", re.I)
+EXPLICIT_METHOD = re.compile(r"\b(?:using|via|with the help of)\s+([a-z][\w -]{1,80}?)"
+                             r"(?=\s+(?:after|before|since|between|in)\s+\d{4}\b|[.,;?!]|$)", re.I)
 CHINESE_EXACT_YEAR = re.compile(r"(?<!\d)(20\d{2})\s*年(?!\s*(?:以后|之后|起|以前|之前|\d{1,2}\s*月))|[,，]\s*(20\d{2})\s*$")
 VLA_TOPIC = "vision-language-action"
 _VLA_ACRONYM = re.compile(r"(?<![A-Za-z0-9_-])vla(?![A-Za-z0-9_-])", re.I)
@@ -116,6 +122,52 @@ def paper_matches_topic(paper, scope):
     ))
 
 
+def required_method(query):
+    match = EXPLICIT_METHOD.search(query)
+    return match[1].strip() if match else None
+
+
+def method_subject_term(query, planned_topic):
+    """Keep a lexical subject witness distinct from a method for explicit about/using requests."""
+    method = EXPLICIT_METHOD.search(query)
+    if method is None:
+        return None
+    subject = re.search(r"\b(?:about|on)\s+(.+?)\s*$", query[:method.start()], re.I)
+    if not subject:
+        return None
+    words = re.findall(r"[a-z][a-z0-9]+", subject[1].casefold())
+    if not words:
+        return None
+    head = _subject_stem(words[-1])
+    if len(head) < 4 or head in {"model", "paper", "research", "problem", "method", "approach", "system"}:
+        return None
+    # A near spelling correction from the planner is acceptable; a different task is not.
+    proposed = (_subject_stem(word) for word in re.findall(r"[a-z][a-z0-9]+", planned_topic.casefold()))
+    return next((stem for stem in proposed if stem == head or (
+        len(head) >= 6 and abs(len(head) - len(stem)) <= 1 and SequenceMatcher(None, head, stem).ratio() >= .84
+    )), head)
+
+
+def _subject_stem(word):
+    return re.sub(r"(?:ing|ed|s)$", "", word) if len(word) > 5 else word
+
+
+def paper_matches_subject(paper, term):
+    if not term:
+        return True
+    prose = f"{paper.title} {paper.abstract or ''}".casefold()
+    return any(_subject_stem(word) == term for word in re.findall(r"[a-z][a-z0-9]+", prose))
+
+
+def paper_matches_method(paper, method):
+    if not method:
+        return True
+    # Match phrase boundaries, treating punctuation, hyphens and whitespace alike.
+    words = " ".join(re.findall(r"\w+", method.casefold()))
+    text = " ".join(re.findall(r"\w+", f"{paper.title} {paper.abstract or ''}".casefold()))
+    return bool(words and re.search(rf"(?<!\w){re.escape(words)}s?(?!\w)", text))
+
+
 def parse(text, complete=None, *, context=None):
     query = normalize_query(text)
     baseline = analyze(query, slots="rules").intent
@@ -123,11 +175,19 @@ def parse(text, complete=None, *, context=None):
                    for year, direction in CHINESE_YEAR_BOUND.findall(query))
     lower = max((year for year, direction in bounds if direction in ("以后", "之后", "起")), default=None)
     upper = min((year for year, direction in bounds if direction in ("以前", "之前")), default=None)
-    if year := exact_year(query):
+    if interval := YEAR_INTERVAL.search(query):
+        baseline = replace(baseline, date_from=f"{interval[1]}-01-01", date_to=f"{interval[2]}-12-31")
+    elif year := exact_year(query):
         baseline = replace(baseline, date_from=f"{year}-01-01", date_to=f"{year}-12-31")
     if lower is not None or upper is not None:
         baseline = replace(baseline, date_from=f"{lower}-01-01" if lower else baseline.date_from,
                            date_to=f"{upper}-12-31" if upper else baseline.date_to)
+    for value, direction in ISO_BOUND.findall(query):
+        value = date.fromisoformat(value).isoformat()
+        field = "date_from" if direction in ("以后", "之后", "起") else "date_to"
+        baseline = replace(baseline, **{field: value})
+    if LATEST_ORDER.search(query):
+        baseline = replace(baseline, sort="latest")
     anchor = NAMED_CITATION_ANCHOR.search(query)
     scope = explicit_topic(query)
     if anchor:
@@ -165,7 +225,7 @@ def parse(text, complete=None, *, context=None):
                 output.get("sort") == "latest" and re.search(r"最新|最近|新近|按时间|newest|latest|most recent", query, re.I)
             ) else "relevance",
             task=optional_text(output.get("task")) or baseline.task,
-            method_hint=_method(output.get("method")) or baseline.method_hint,
+            method_hint=required_method(query) or _method(output.get("method")) or baseline.method_hint,
         )
         conditions = text_list(output.get("conditions"), limit=4) if BODY_REQUIREMENT.search(query) else ()
         if LATER_WORKS.search(query):

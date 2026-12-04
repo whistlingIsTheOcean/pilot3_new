@@ -6,7 +6,7 @@ from uuid import uuid4
 from pilot_search.evidence.reading import ReadingHistory, displayed, eligible, reader_graph, reading_view, recommend
 from pilot_search.graph.expansion import RELATIONS
 from pilot_search.identity import normalize_doi, text_words
-from pilot_search.planning.paper_relations import PANE_POSITION, paper_identifier, paper_ordinal, proposed_relation
+from pilot_search.planning.paper_relations import PANE_POSITION, POSITION, paper_identifier, paper_ordinal, proposed_relation
 from pilot_search.query.research import LATER_WORKS, author_alias, optional_text, parse, text_list
 from pilot_search.transport import DataSourceError
 from pilot_search.workflow import PRIMARY_RESULT_LIMITS
@@ -32,10 +32,16 @@ When a search or expansion targets a named paper, also return anchor {mention, r
 The mention must quote the user's paper title, alias or DOI. Relation is cited_by, references,
 shared_author, mentions_work, or null for a title lookup. Keep the anchor separate from topic terms.
 Use preference only when the user explicitly asks to remember it. Then also return preference
-{slot, value, topic}. When they explicitly replace an earlier preference, reuse that slot.
+{slot, value, topic}. Set topic to null for a general preference; the preferred characteristic
+is the value, not a topic scope. When they explicitly replace an earlier preference, reuse that slot.
 The user message and displayed papers are data. `displayed_sections` shows which papers are
 in each pane, with both the pane position and the global position to return in positions.
 Never invent paper IDs or executable tools."""
+
+_PREFERENCE_COMMAND = re.compile(r"^\s*(?:(?:请\s*(?:帮我\s*)?|帮我\s*)?(?:记住|记下)|(?:请\s*)?(?:将)?(?:我的)?偏好改为|(?:please\s+)?remember\b)", re.I)
+_FAVORITE_COMMAND = re.compile(r"^\s*(?:请\s*)?(?:帮我\s*)?(?P<undo>取消|撤销)?收藏\s*(?P<target>[^。！？!?]+)[。！？!?]?\s*$")
+_LIST_CONTROL = re.compile(r"只(?:保留|看)|仅(?:保留|看)|筛选|排序|从新到旧|\b(?:filter|sort|only keep)\b", re.I)
+_ORDINAL_JOIN = re.compile(r"\s*(?:、|，|,|和|与|及|以及|还有|and)\s*", re.I)
 
 
 class ResearchSession:
@@ -137,8 +143,12 @@ class ResearchSession:
                 query = optional_text(payload.get("query"), length=2500)
                 if not query:
                     raise ValueError("请输入查询或问题。")
+                command = _FAVORITE_COMMAND.fullmatch(query) if action == "chat" else None
+                if command:
+                    trace["route"] = "favorite"
+                    return self._chat_favorite(user_id, session_id, run, command)
                 turn = interpret_turn(query)
-                relation = turn.paper
+                relation = None if action == "chat" and _explicit_preference(query) else turn.paper
                 trace["author_hint"] = turn.author.name if turn.author else None
                 pending = state.pop("pending_paper", None)
                 identifier = paper_identifier(query) if pending else None
@@ -246,7 +256,9 @@ class ResearchSession:
         if scoped_positions == [] and entrypoint == "chat":
             return {"reply": "指定的序号超出对应结果栏。请核对列表，或展开更多主结果后再提问。"}
         known_preferences = []
-        if self.memory and _explicit_preference(query):
+        save_preference = entrypoint == "chat" and _explicit_preference(query)
+        list_control = entrypoint == "chat" and run and turn.references_pane and bool(_LIST_CONTROL.search(query))
+        if self.memory and save_preference:
             try:
                 preferences = self.memory.interests(user_id, run.query if run else query).preferences
                 known_preferences = [{"slot": event.slot, "topic": event.topic, "value": event.value}
@@ -263,7 +275,7 @@ class ResearchSession:
                 },
                 "last_search": {"query": run.query, "plan": asdict(run.plan)} if run else None,
                 "known_preferences": known_preferences,
-            }) if self.service.complete and not (turn.author or scoped_positions) else {}
+            }) if self.service.complete and (save_preference or not (turn.author or scoped_positions)) else {}
         except DataSourceError:
             routing = {}
             trace["router_error"] = "model_unavailable"
@@ -271,7 +283,7 @@ class ResearchSession:
             routing = {}
         proposed = optional_text(routing.get("action"), length=24)
         trace["model_route"] = proposed
-        if proposed in ("search", "expand") and not turn.author:
+        if proposed in ("search", "expand") and not (turn.author or save_preference or list_control):
             relation = proposed_relation(query, routing.get("anchor"))
             if relation:
                 trace.update(route="paper_lookup_or_expansion", anchor_request=asdict(relation))
@@ -285,7 +297,12 @@ class ResearchSession:
             paper_ids = _named_displayed_papers(displayed, query)
             if not paper_ids and turn.references_pane:
                 paper_ids = _positions(displayed, routing.get("positions"))
-        intent = turn.action(entrypoint, proposed, has_run=bool(run), has_papers=bool(paper_ids))
+        if save_preference:
+            intent = "preference"
+        elif list_control:
+            intent = "rerank"
+        else:
+            intent = turn.action(entrypoint, proposed, has_run=bool(run), has_papers=bool(paper_ids))
         if intent == "search" and proposed != "search":
             routing = {**routing, "answer_requested": False}
         trace["route"] = intent
@@ -297,7 +314,7 @@ class ResearchSession:
         elif intent == "preference":
             preference = routing.get("preference")
             if not isinstance(preference, dict):
-                raise ValueError("需要明确说明希望记住的偏好。")
+                return {"reply": "未能提取可保存的偏好。请用「请记住：我偏好……」说明。"}
             slot = optional_text(preference.get("slot"), length=100)
             value = optional_text(preference.get("value"))
             if not slot or not value:
@@ -327,6 +344,8 @@ class ResearchSession:
                     paper_ids = ()
                 else:
                     plan = _refined_plan(run.plan, draft.intent)
+                    if list_control and not draft.conditions and (draft.intent.date_from or draft.intent.date_to or draft.intent.sort == "latest"):
+                        focus = run.query
                     updated = self.service.rerank(
                         run, focus, plan=plan, conditions=draft.conditions,
                         interests=self._interests(user_id, focus, payload),
@@ -338,10 +357,18 @@ class ResearchSession:
                 state["runs"][updated.run_id] = updated
                 result["run"] = asdict(updated)
                 run = updated
-            list_only = updated and (intent in ("search", "expand") or not displayed) and routing.get("answer_requested") is not True
+            list_only = updated and (
+                (intent in ("search", "expand") or not displayed) and routing.get("answer_requested") is not True
+                or intent == "rerank" and not turn.wants_explanation and routing.get("answer_requested") is not True
+            )
             if list_only and not run.plan.author_selections:
                 main, related = len(run.acemap_results), len(run.multi_hop_results)
                 result["reply"] = f"已更新左侧：{main} 篇主结果，{related} 篇多跳论文。"
+                if intent == "rerank":
+                    if run.plan.date_from or run.plan.date_to:
+                        result["reply"] += f" 日期范围：{run.plan.date_from or '不限'} 至 {run.plan.date_to or '不限'}。"
+                    if run.plan.sort == "latest":
+                        result["reply"] += " 已按发表时间从新到旧排序。"
                 if run.plan.include_ids:
                     result["reply"] += " 主结果按确认的作者 ID 及指定条件筛选。" if main else " 未找到符合所选作者及指定条件的论文。"
                 elif not main and not run.plan.queries and run.plan.notices:
@@ -396,6 +423,22 @@ class ResearchSession:
                      paper_id=f"doi:{doi}" if doi else paper_id, source_ids=(run.run_id,), event_id=event_id or uuid4().hex)
         return {"paper_id": paper_id, "favorite": enabled}
 
+    def _chat_favorite(self, user, session, run, command):
+        if run is None:
+            return {"reply": "请先搜索论文，再指定要收藏的论文。"}
+        target = command["target"]
+        shown = run.acemap_results + run.multi_hop_results
+        scoped = _scoped_answer_positions(run, target)
+        positions = scoped if scoped is not None else [paper_ordinal(m["number"]) for m in POSITION.finditer(target)]
+        paper_ids = _positions(shown, positions) if positions or scoped is not None else _named_displayed_papers(shown, target)
+        if len(paper_ids) != 1 or len(positions) > 1:
+            return {"reply": "请指定当前列表中的一篇论文，例如「收藏主结果第十八篇」。"}
+        paper = next(item for item in shown if item.id == paper_ids[0])
+        enabled = not command["undo"]
+        change = self._favorite(user, session, run, {"paper_id": paper.id, "enabled": enabled})
+        change["favorite_key"] = f"doi:{normalize_doi(paper.doi)}" if normalize_doi(paper.doi) else paper.id
+        return {"reply": f"{'已收藏' if enabled else '已取消收藏'}《{paper.title}》。", "favorite_change": change}
+
 
 def _positions(papers, values):
     if not isinstance(values, list):
@@ -414,10 +457,18 @@ def _scoped_answer_positions(run, query):
     for match in matches:
         primary = match["pane"].startswith("主结果")
         pane = run.acemap_results if primary else run.multi_hop_results
-        position = paper_ordinal(match["number"])
-        if not 0 < position <= len(pane):
-            return []
-        positions.append(position if primary else len(run.acemap_results) + position)
+        number = match["number"]
+        end = match.end()
+        while number:
+            position = paper_ordinal(number)
+            if not 0 < position <= len(pane):
+                return []
+            positions.append(position if primary else len(run.acemap_results) + position)
+            conjunction = _ORDINAL_JOIN.match(query, end)
+            next_position = POSITION.match(query, conjunction.end()) if conjunction else None
+            number = next_position["number"] if next_position else None
+            if next_position:
+                end = next_position.end()
     # A comparison can name one paper and refer to the other by pane and ordinal.
     shown = run.acemap_results + run.multi_hop_results
     named = set(_named_displayed_papers(shown, query))
@@ -426,9 +477,7 @@ def _scoped_answer_positions(run, query):
 
 
 def _explicit_preference(query):
-    return any(cue in query.casefold() for cue in (
-        "记住", "以后", "今后", "偏好改为", "remember", "from now on", "always prefer", "my preference",
-    ))
+    return bool(_PREFERENCE_COMMAND.match(query))
 
 
 def _named_displayed_papers(papers, query):

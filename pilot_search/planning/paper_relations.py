@@ -162,7 +162,13 @@ def resolve_paper(acemap, complete, spec, query, displayed):
                 pass
     if not matching:
         return None
+    if not doi:
+        # Equal titles alone cannot establish identity if the known authors disagree.
+        authors = [{name.casefold() for name in paper.authors} for paper in matching if paper.authors]
+        if authors and any(authors[0].isdisjoint(names) for names in authors[1:]):
+            return None
     return min(matching, key=lambda paper: (
+        {"conference": 0, "published": 1, None: 2, "preprint": 3}.get(paper.publication_kind, 2),
         not bool(paper.publication_date), paper.publication_date or "", not bool(paper.author_ids),
     ))
 

@@ -67,6 +67,13 @@ class AcemapClient:
         if not publication_date and row.get("publication_year"):
             publication_date = str(row["publication_year"])
         location = row.get("primary_location") or {}
+        source = location.get("source") or {}
+        publication_kind = (
+            "conference" if source.get("type") == "conference" and location.get("is_published")
+            else "published" if location.get("is_published")
+            else "preprint" if source.get("type") == "repository" or (doi or "").startswith("10.48550/arxiv.")
+            else None
+        )
         abstract = row.get("abstract")
         topic_ids = tuple(dict.fromkeys(
             str(topic["id"]) for topic in row.get("topics") or ()
@@ -83,4 +90,5 @@ class AcemapClient:
             authorship_complete=complete,
             abstract=abstract if isinstance(abstract, str) and abstract.strip() else None,
             topic_ids=topic_ids,
+            publication_kind=publication_kind,
         )

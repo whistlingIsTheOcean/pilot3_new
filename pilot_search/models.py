@@ -14,6 +14,7 @@ class Paper:
     authorship_complete: bool = False
     abstract: str | None = None
     topic_ids: tuple[str, ...] = ()
+    publication_kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,8 @@ class SearchPlan:
     method_paths: tuple[MethodPath, ...] = ()
     notices: tuple[str, ...] = ()
     topic_scope: str | None = None
+    required_method: str | None = None
+    subject_term: str | None = None
 
 
 @dataclass(frozen=True)

@@ -177,6 +177,98 @@ class ResearchContractsTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("langgraph"), "research LangGraph dependency")
 class LangGraphWorkflowTests(unittest.TestCase):
+    def test_final_search_retains_second_round_keywords_and_filters_explicit_method(self):
+        wrong = Paper("wrong", "Image Inpainting with Normalizing Flow", publication_date="2022-01-01")
+        right = Paper("right", "Flow-Guided Video Inpainting", abstract="We use optical flow.", publication_date="2022-06-01")
+        method_only = Paper("other", "Optical flow for vehicle tracking", publication_date="2023-04-01")
+        acemap = Mock()
+        acemap.search.return_value = (wrong, method_only, right)
+
+        class SameMethodGraph(FakeGraph):
+            def expand(self, *args, **kwargs):
+                return Expansion((method_only,), ())
+
+        def complete(prompt, payload):
+            if prompt.startswith("Paper search intent"):
+                return {"topic": "image inpainting with optical flow", "kind": "paper_search"}
+            if payload["can_refine"]:
+                return {"action": "refine", "terms": ["flow-guided video inpainting"], "reason": "Need a matching anchor."}
+            return {"action": "finish", "terms": []}
+
+        service = ResearchService(acemap=acemap, graph=SameMethodGraph(), complete=complete)
+        run = service.search("give me papers about image impaint using optical flow after 2022.")
+        self.assertEqual(run.plan.date_from, "2022-01-01")
+        self.assertEqual(run.plan.required_method, "optical flow")
+        self.assertEqual(run.plan.subject_term, "inpaint")
+        self.assertIn("optical flow flow-guided video inpainting", run.attempted_terms)
+        self.assertIn("acemap:optical flow flow-guided video inpainting", run.pool.channels)
+        self.assertEqual(run.acemap_results, (right,))
+        self.assertEqual(run.pool.channels["semopenalex"], ())
+
+    def test_method_subject_check_does_not_depend_on_an_inpainting_example(self):
+        from pilot_search.query.research import method_subject_term, paper_matches_subject
+
+        topic = method_subject_term("papers on sentiment classification using transformers after 2023",
+                                    "sentiment classification with transformers")
+        self.assertEqual(topic, "classification")
+        self.assertTrue(paper_matches_subject(Paper("a", "Classifying reviews with transformers",
+                                                   abstract="A sentiment classification task."), topic))
+        self.assertFalse(paper_matches_subject(Paper("b", "Transformers for next-token prediction"), topic))
+        self.assertIsNone(method_subject_term("transformer for time series prediction", "time series forecasting"))
+
+    def test_chat_filters_and_orders_author_results_without_answering(self):
+        papers = tuple(Paper(str(year), f"Article {year}", publication_date=f"{year}-06-01",
+                             author_ids=("verified",)) for year in (2021, 2022, 2023, 2024, 2025))
+        plan = SearchPlan(("",), "2020-01-01", None, ("verified",), (), "relevance")
+        service = ResearchService(acemap=Mock(), graph=FakeGraph(), complete=lambda *_: {"action": "answer"})
+        pool = merge_candidates({"acemap:": papers, "semopenalex": ()}, (), plan)
+        run = service._rank_run("Author papers", plan, AnchorCandidates(), pool, (), (), None, (), None)
+        session = ResearchSession(service)
+        self.addCleanup(session.reading.db.close)
+        user, sid = "a" * 32, "b" * 32
+        session.users[user] = {sid: {"runs": {run.run_id: run}, "history": []}}
+        browser = {"user_id": user, "session_id": sid, "run_id": run.run_id}
+        filtered = session.request("chat", {**browser, "query": "只保留当前结果中 2022 年到 2024 年发表的论文。"})
+        ordered = session.request("chat", {**browser, "run_id": filtered["run"]["run_id"],
+                                           "query": "将当前结果按发表时间从新到旧排序。"})
+        combined = session.request("chat", {**browser,
+            "query": "只保留当前列表里 2022 年到 2024 年的论文，并按发表时间从新到旧排序。"})
+        for result in (ordered, combined):
+            self.assertEqual([p["id"] for p in result["run"]["acemap_results"]], ["2024", "2023", "2022"])
+            self.assertEqual(result["run"]["plan"]["include_ids"], ("verified",))
+            self.assertIn("从新到旧", result["reply"])
+            self.assertNotIn("answer", result)
+        service.acemap.search.assert_not_called()
+
+    def test_chat_preference_and_favorite_are_explicit_and_share_favorite_path(self):
+        complete = Mock(return_value={"action": "preference", "preference": {"slot": "models", "value": "small models"}})
+        service = ResearchService(acemap=Mock(), graph=FakeGraph(), complete=complete)
+        memory = Mock()
+        memory.interests.return_value.preferences = ()
+        session = ResearchSession(service, memory=memory)
+        self.addCleanup(session.reading.db.close)
+        user, sid = "a" * 32, "b" * 32
+        browser = {"user_id": user, "session_id": sid}
+        reply = session.request("chat", {**browser, "query": "请记住：以后找论文时优先考虑轻量化模型。"})
+        self.assertIn("已保存偏好", reply["reply"])
+        self.assertEqual(memory.record.call_args.args[2], "preference_set")
+        service.acemap.search.assert_not_called()
+        paper = replace(OLDER, doi="10.1234/paper")
+        plan = SearchPlan(("",), None, None, (), (), "relevance")
+        pool = merge_candidates({"acemap:": (paper,), "semopenalex": ()}, (), plan)
+        run = service._rank_run("paper", plan, AnchorCandidates(), pool, (), (), None, (), None)
+        session.users[user][sid]["runs"][run.run_id] = run
+        for command, kind in (("收藏主结果第一篇", "favorite_added"), ("取消收藏主结果第一篇", "favorite_removed")):
+            result = session.request("chat", {**browser, "run_id": run.run_id, "query": command})
+            self.assertEqual(result["favorite_change"]["favorite_key"], "doi:10.1234/paper")
+            self.assertEqual(memory.record.call_args.args[2], kind)
+        calls = memory.record.call_count
+        session.request("chat", {**browser, "run_id": run.run_id, "query": "收藏主结果第十八篇"})
+        self.assertEqual(memory.record.call_count, calls)
+        with patch.object(service, "answer", wraps=service.answer) as answer:
+            session.request("chat", {**browser, "run_id": run.run_id, "query": "主结果第一篇和第二篇的方法是什么？"})
+            answer.assert_not_called()
+
     def test_primary_display_limit_grows_current_snapshot_and_keeps_chat_positions(self):
         papers = tuple(Paper(f"p{i:02}", f"Transformer paper {i:02}", abstract="It uses attention.")
                        for i in range(1, 46))
@@ -207,6 +299,12 @@ class LangGraphWorkflowTests(unittest.TestCase):
             })
             self.assertIn("answer", result)
             self.assertEqual(answer.call_args.args[2], (target,))
+            answer.reset_mock()
+            session.request("chat", {
+                **browser, "run_id": resized["run_id"], "query": "对比主结果第一篇和第三篇的方法",
+            })
+            self.assertEqual(answer.call_args.args[2],
+                             tuple(resized["acemap_results"][i]["id"] for i in (0, 2)))
             answer.reset_mock()
             result = session.request("chat", {
                 **browser, "run_id": first["run_id"], "query": "主结果第20篇用了什么方法？",

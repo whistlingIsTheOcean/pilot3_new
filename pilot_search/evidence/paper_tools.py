@@ -70,19 +70,25 @@ def resolve_arxiv(paper):
 
 def pdf_document(identifier):
     from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
     url = 'https://arxiv.org/pdf/' + identifier
     raw = _read(url, 25_000_000, 'application/pdf')
-    reader = PdfReader(io.BytesIO(raw))
-    if len(reader.pages) > 160:
-        raise ValueError('PDF exceeds page budget')
     parts, sections, cursor = [], [], 0
-    for index, page in enumerate(reader.pages):
-        text = (page.extract_text() or '').strip()
-        if not text:
-            continue
-        parts.append(text)
-        sections.append(MethodSection(f'PDF 第 {index + 1} 页', cursor, cursor + len(text)))
-        cursor += len(text) + 2
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+        if len(reader.pages) > 160:
+            raise ValueError('PDF exceeds page budget')
+        for index, page in enumerate(reader.pages):
+            text = (page.extract_text() or '').strip()
+            if not text:
+                continue
+            parts.append(text)
+            sections.append(MethodSection(f'PDF 第 {index + 1} 页', cursor, cursor + len(text)))
+            cursor += len(text) + 2
+            if cursor > 1_500_002:
+                raise ValueError('PDF text exceeds budget')
+    except PyPdfError as error:
+        raise ValueError("无法解析 arXiv PDF 的文本层。") from error
     text = '\n\n'.join(parts)
     if len(text) < 200:
         raise ValueError('PDF has no usable text layer')
@@ -231,9 +237,12 @@ class PaperTools:
                     if not isinstance(calls, list) or not calls:
                         break
                     for call in calls[:2]:
-                        if not isinstance(call, dict) or call.get('paper_id') not in allowed:
+                        if not isinstance(call, dict):
                             continue
-                        paper = allowed[call['paper_id']]
+                        paper_id = call.get('paper_id')
+                        if not isinstance(paper_id, str) or paper_id not in allowed:
+                            continue
+                        paper = allowed[paper_id]
                         if call.get('tool') == 'list_paper_sections':
                             result = self.contents(paper)
                             self.trace.append({'tool': 'list_paper_sections', 'paper_id': paper.id})
@@ -248,7 +257,9 @@ class PaperTools:
                         transcript.append({'call': call, 'result': result})
                 except (DataSourceError, OSError, ValueError, ImportError, ET.ParseError):
                     break
-        # Prefer later targeted retrievals; keep a bounded amount of source material.
-        selected = list(snippets.values())[-20:]
+        # Keep evidence for each requested paper even when one receives more tool calls.
+        per_paper = 20 // max(1, len(allowed))
+        selected = [snippet for paper_id in allowed
+                    for snippet in [s for s in snippets.values() if s.paper_id == paper_id][-per_paper:]]
         return EvidenceBundle(tuple(allowed), tuple(selected),
             tuple(EvidenceUnavailable(pid, reason) for pid, reason in errors.items()))
