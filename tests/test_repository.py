@@ -8,6 +8,32 @@ WHEELHOUSE = REPOSITORY / ".models" / "wheels"
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_consolidated_guide_has_demo_and_valid_legacy_entries(self):
+        guide = (REPOSITORY / 'README.md').read_text(encoding='utf-8')
+        for required in ('Start.ps1', 'scripts.start', 'campus-api.local.json',
+                         'diffusion models for image generation', 'transformer',
+                         'Attention Is All You Need', '72%', '28%',
+                         'scripts.check_fulltext', 'CONSOLIDATED_REFERENCE_ARCHIVE'):
+            self.assertIn(required, guide)
+        for name in ('SEARCH_GUIDE.md', 'DEVELOPMENT.md', 'PLAN.md',
+                     'scripts/retrieval_benchmark/README.md', 'scripts/metapath2vec/README.md'):
+            source = REPOSITORY / name
+            text = source.read_text(encoding='utf-8')
+            target = re.search(r'\[README\]\(([^)]+)\)', text)
+            self.assertIsNotNone(target)
+            self.assertEqual((source.parent / target[1]).resolve(), (REPOSITORY / 'README.md').resolve())
+            self.assertIn(name + ' (historical reference)', guide)
+
+    def test_user_guide_explains_first_install_without_presenter_notes(self):
+        guide = (REPOSITORY / 'README.md').read_text(encoding='utf-8').split('<!-- CONSOLIDATED_REFERENCE_ARCHIVE -->')[0]
+        for required in ('环境配置（备用）', '交付项目附带 `.venv`',
+                         '.\\.venv\\Scripts\\python.exe -B -m scripts.start', 'Add python.exe to PATH',
+                         'py -3.12 --version', 'py -3.12 -B -m scripts.start --setup-only',
+                         '.venv-rebuilt', '无需提前创建或激活虚拟环境'):
+            self.assertIn(required, guide)
+        self.assertNotIn('讲解重点', guide)
+        self.assertNotIn('背诵', guide)
+
     @unittest.skipUnless(
         any(WHEELHOUSE.glob("torch-*.whl")), "offline wheels are included in the submission bundle",
     )
@@ -47,7 +73,7 @@ class RepositoryTests(unittest.TestCase):
 
     @unittest.skipUnless((REPOSITORY / "PLAN.md").is_file(), "development plan is outside the submission")
     def test_project_plan_records_agreed_search_limits_and_date_boundary(self):
-        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        plan = (REPOSITORY / "README.md").read_text(encoding="utf-8")
         for decision in (
             "Acemap 前 10 条",
             "最多 4 篇",
@@ -61,7 +87,7 @@ class RepositoryTests(unittest.TestCase):
 
     @unittest.skipUnless((REPOSITORY / "PLAN.md").is_file(), "development plan is outside the submission")
     def test_second_version_plan_records_result_rules_and_experiment_options(self):
-        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        plan = (REPOSITORY / "README.md").read_text(encoding="utf-8")
         _, heading, second_version = plan.partition("## 第二版计划\n")
         self.assertTrue(heading)
         for decision in (
@@ -80,7 +106,7 @@ class RepositoryTests(unittest.TestCase):
 
     @unittest.skipUnless((REPOSITORY / "PLAN.md").is_file(), "development plan is outside the submission")
     def test_final_plan_records_shared_search_and_graph_workflows(self):
-        plan = (REPOSITORY / "PLAN.md").read_text(encoding="utf-8")
+        plan = (REPOSITORY / "README.md").read_text(encoding="utf-8")
         _, heading, final_plan = plan.partition("## 期末项目计划")
         self.assertTrue(heading)
         diagram = re.search(r"```mermaid\n(.*?)\n```", final_plan, re.DOTALL)
@@ -115,7 +141,7 @@ class RepositoryTests(unittest.TestCase):
                 self.assertIn(contract, final_plan)
 
         self.assertIn("[开发文档](DEVELOPMENT.md)", final_plan)
-        development = (REPOSITORY / "DEVELOPMENT.md").read_text(encoding="utf-8")
+        development = (REPOSITORY / "README.md").read_text(encoding="utf-8")
         for heading in ("变量和函数命名", "模块边界", "接口约定", "验证与提交"):
             with self.subTest(heading=heading):
                 self.assertIn(f"## {heading}", development)
