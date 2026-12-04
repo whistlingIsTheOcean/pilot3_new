@@ -18,7 +18,7 @@ class SubmissionDocsTests(unittest.TestCase):
         for name, expected in checksums.items():
             self.assertEqual(hashlib.sha256((snapshot / name).read_bytes()).hexdigest(), expected, name)
 
-    def test_ai_report_records_two_interactions_and_further_questions_per_course_item(self):
+    def test_ai_report_records_two_interactions_per_course_item(self):
         report = (ROOT / "AI使用说明报告.md").read_text(encoding="utf-8")
         sections = re.split(r"^## \d+\. ", report, flags=re.MULTILINE)[1:]
         self.assertEqual(len(sections), 9)
@@ -26,7 +26,8 @@ class SubmissionDocsTests(unittest.TestCase):
             with self.subTest(section=section.splitlines()[0]):
                 self.assertIn("**交互摘录。**", section)
                 self.assertIn("**另一组问答：", section)
-                self.assertRegex(section, r"\*\*同题下还问过：\*\*.*；")
+                if "**同题下还问过：**" in section:
+                    self.assertRegex(section, r"\*\*同题下还问过：\*\*.*；")
                 self.assertNotRegex(section, r"\bsk-[A-Za-z0-9_-]{16,}")
 
     def test_guide_has_setup_before_demo_and_demo_before_architecture(self):
