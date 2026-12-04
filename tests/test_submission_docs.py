@@ -30,6 +30,12 @@ class SubmissionDocsTests(unittest.TestCase):
                     self.assertRegex(section, r"\*\*同题下还问过：\*\*.*；")
                 self.assertNotRegex(section, r"\bsk-[A-Za-z0-9_-]{16,}")
 
+    def test_readme_links_to_the_maintained_walkthrough(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        current = readme.split("<!-- CONSOLIDATED_REFERENCE_ARCHIVE -->", 1)[0]
+        self.assertIn("(提交导览.md#2-按场景验收)", current)
+        self.assertIn("(提交导览.md#h-选下一篇读什么)", current)
+
     def test_guide_has_setup_before_demo_and_demo_before_architecture(self):
         guide = (ROOT / "提交导览.md").read_text(encoding="utf-8")
         setup, demo, flow = (guide.index(f"## {n}.") for n in (1, 2, 3))
